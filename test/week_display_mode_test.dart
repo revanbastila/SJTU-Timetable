@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:jiaotong_course/models/graduate_exam.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,6 +62,77 @@ class QuietNotifications extends NotificationService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('graduate platform combines date and start/end in the exam date cell',
+      () {
+    final exam = GraduateExam.parse({
+      'name': '刑事程序法',
+      'date': '2027-01-07 12:55-15:40',
+      'location': '东上院 101',
+    })!;
+    expect(exam.date, DateTime(2027, 1, 7));
+    expect(exam.start, 775);
+    expect(exam.end, 940);
+    expect(GraduateExam.parse(exam.toJson())?.time, '12:55–15:40');
+    expect(GraduateExam.parse({'name': '刑事程序法', 'date': '2027-01-07'}), isNull);
+  });
+
+  testWidgets('exam weeks use minute-proportional blocks across themes',
+      (tester) async {
+    final ordinary = meeting('regular', [16, 17], first: 1, last: 2);
+    final app = AppController(QuietNotifications(),
+        database: MemoryDatabase(), calendarClock: () => DateTime(2027, 1, 5))
+      ..username = 'exam-test'
+      ..loggedIn = true
+      ..courses = [ordinary]
+      ..teachingCalendar = TeachingCalendar.parse(
+          File('test/fixtures/calendar_semesters_v2.json').readAsStringSync())
+      ..selectedWeek = 17;
+    final exam = GraduateExam.parse({
+      'name': ordinary.name,
+      'date': '2027年1月4日 09:15～10:15',
+      'location': '东上院 101'
+    })!;
+    final longer = GraduateExam.parse({
+      'name': '另一场考试',
+      'date': '2027-01-04 11:15–13:15',
+      'location': '东上院 102'
+    })!;
+    final inClass = GraduateExam.parse(
+        {'name': ordinary.name, 'date': '2026-12-28 08:00–09:00'})!;
+    expect(
+        await app.importGraduateExams([exam, longer, inClass], 'exam-test'), 3);
+    Finder block(GraduateExam exam) =>
+        find.byKey(ValueKey('week-course-block-exam:${exam.key}'));
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          home: Scaffold(body: WeekPage(app: app))));
+      await tester.pumpAndSettle();
+      expect(find.text('节次'), findsNothing);
+      expect(find.byKey(const ValueKey('week-header-day-1')), findsOneWidget);
+      expect(find.text('东上院 101\n09:15–10:15'), findsOneWidget);
+      final first = tester.getRect(block(exam));
+      final second = tester.getRect(block(longer));
+      expect(second.top - first.top, closeTo(first.height * 2, .01));
+      expect(second.height, closeTo(first.height * 2, .01));
+      expect(tester.widget<Material>(block(exam)).color,
+          Color(app.courseColorValue(ordinary)));
+      expect(tester.takeException(), isNull);
+    }
+    app.selectWeek(16);
+    await tester.pumpAndSettle();
+    expect(find.text('节次'), findsOneWidget);
+    final badge = tester.widget<Text>(find.text('（考试）'));
+    expect(badge.style, tester.widget<Text>(find.text(ordinary.name)).style);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    app.dispose();
+  });
 
   testWidgets('week modes remain usable across light and dark theme changes',
       (tester) async {

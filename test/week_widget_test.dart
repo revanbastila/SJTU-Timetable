@@ -564,8 +564,8 @@ void main() {
   });
 
   testWidgets('week selector marks the current academic week', (tester) async {
-    final app =
-        AppController(NotificationService(), database: MemoryDatabase());
+    final app = AppController(NotificationService(),
+        database: MemoryDatabase(), calendarClock: () => DateTime(2026, 10, 7));
     final currentWeek = app.currentAcademicWeekInTerm;
     await tester.pumpWidget(
       MaterialApp(

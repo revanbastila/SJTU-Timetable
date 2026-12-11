@@ -5,10 +5,15 @@ import '../models/periods.dart';
 
 class CourseTile extends StatelessWidget {
   const CourseTile(
-      {super.key, required this.course, this.highlight = false, this.onTap});
+      {super.key,
+      required this.course,
+      this.highlight = false,
+      this.nameSuffix = '',
+      this.onTap});
 
   final Course course;
   final bool highlight;
+  final String nameSuffix;
   final VoidCallback? onTap;
 
   @override
@@ -80,7 +85,7 @@ class CourseTile extends StatelessWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(course.name,
+                      Text('${course.name}$nameSuffix',
                           style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,

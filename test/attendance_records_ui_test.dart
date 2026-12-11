@@ -85,9 +85,10 @@ void main() {
       final attendance =
           AttendanceController(backend: backend, clock: () => backend.now);
       final app = AppController(QuietNotifications(),
-          database: MemoryDatabase(), attendance: attendance);
-      app.termStart =
-          DateTime.now().subtract(Duration(days: DateTime.now().weekday - 1));
+          database: MemoryDatabase(),
+          attendance: attendance,
+          calendarClock: () => backend.now);
+      app.termStart = DateTime(2026, 10, 19);
       app.totalWeeks = 18;
       app.courses = [fixtureCourse(weeks: List.generate(18, (i) => i + 1))];
       await attendance.restore();

@@ -57,6 +57,26 @@ const attendanceVideoProbe = r'''
     !n.classList.contains('is-disabled');
   const selected = n => n && (n.classList.contains('active') ||
     n.getAttribute('aria-selected')==='true' || n.getAttribute('aria-pressed')==='true');
+  // The inspected KMedia mobile SDK switches its active renderer between this
+  // named canvas and a video. Unnamed canvases are pause posters, not streams.
+  const mediaSelector='video,canvas#kmd-m-canvas-player';
+  const mediaSource = n => n?.tagName==='VIDEO' ? n.currentSrc : '';
+  const mediaState = n => {
+    if (n?.tagName==='VIDEO') return {playing:!n.paused && n.readyState>=2 &&
+      n.videoWidth>0 && n.videoHeight>0,time:n.currentTime,
+      width:n.videoWidth,height:n.videoHeight,renderer:'video'};
+    const root=n?.closest('.jy-kmedia-mobile-player');
+    const controls=root?.querySelector('.jy-mobile-player-control-wrap');
+    const pause=controls && all('.play-btn',controls).some(b=>b.title==='暂停');
+    // The right-hand clock is duration. It must never stand in for live time.
+    const clock=controls?.querySelector('.control-wrap__bottom > .control-text, .control-wrap__top > .control-text');
+    const value=text(clock), parts=value.split(':').map(Number);
+    const valid=/^\d+:\d{2}(:\d{2})?$/.test(value) &&
+      parts.slice(1).every(p=>p<60);
+    return {playing:!!root && !!pause && valid && n.width>0 && n.height>0,
+      time:valid ? parts.reduce((a,p)=>a*60+p,0) : null,
+      width:n?.width,height:n?.height,renderer:'canvas'};
+  };
   const ppt = value => /^(PPT|电脑(画面|屏幕)?|电脑共享(画面|屏幕)?|屏幕共享|共享屏幕|演示(画面|屏幕))$/i.test(value);
   const state = window.__attendanceViewProbe ||= {
     started:Date.now(), phase:'discovering', manual:!!window.__attendanceManualView, attempted:new Set(),
@@ -79,7 +99,7 @@ const attendanceVideoProbe = r'''
   const now=Date.now();
   if (state.manual) state.phase='manual';
   let message='';
-  const wait = message => JSON.stringify({playing:false,message,viewState:state.phase});
+  const wait = message => JSON.stringify({playing:false,message,waitReason:'viewSelection',viewState:state.phase});
   // A play-center landing page may initially display a recording. Select its
   // actual live tab before considering any video, including a playing replay.
   const liveTabs=all('.play-link-tab,[role="tab"],.tab-item')
@@ -98,10 +118,10 @@ const attendanceVideoProbe = r'''
     .some(n=>visible(n)&&/^(直播未开始|直播尚未开始|直播未开播)$/.test(text(n)));
   if (notStarted) {
     state.noVideo=true;
-    return JSON.stringify({playing:false,liveState:'notStarted',viewState:state.phase,
+    return JSON.stringify({playing:false,liveState:'notStarted',waitReason:'notStarted',viewState:state.phase,
       message:'直播尚未开始，正在等待；可手动刷新直播或取消'});
   }
-  const hasVideo=all('video').some(visible);
+  const hasVideo=all(mediaSelector).some(visible);
   if (!hasVideo) state.noVideo=true;
   else if (state.noVideo) {
     state.noVideo=false;
@@ -119,7 +139,7 @@ const attendanceVideoProbe = r'''
   const mobileSingle = () => mobileSwitch && mobileSwitch.getAttribute('aria-checked')==='false' &&
     /单视角播放/.test(text(mobileBar));
   const sheetPpt = () => sheet && all('.van-cell',sheet).find(n=>ppt(text(n.querySelector('.van-cell__title'))));
-  const mobileVideo = () => all('video',mobile || document).find(n=>
+  const mobileVideo = () => all(mediaSelector,mobile || document).find(n=>
     !n.closest('.second-player-wrapper') && visible(n));
   const rows=layout ? all('.video-layout-select-row',layout) : [];
   const row = kind => rows.find(n => new RegExp('^'+kind+'屏幕(演示|展示)$').test(
@@ -140,8 +160,8 @@ const attendanceVideoProbe = r'''
     if (key==='mobileApplied') {
       const v=mobileVideo();
       return !sheet && mobileSingle() && v && (state.mobileAlreadyPpt ||
-        v!==state.mobileBeforeVideo || v.currentSrc!==state.mobileBeforeSource ||
-        v.currentTime<state.mobileBeforeTime);
+        v!==state.mobileBeforeVideo || mediaSource(v)!==state.mobileBeforeSource ||
+        mediaState(v).time<state.mobileBeforeTime);
     }
     return key==='ppt' ? ppt(assignment(primary)) : selected(single);
   };
@@ -179,8 +199,8 @@ const attendanceVideoProbe = r'''
                 if (action('mobilePpt',option,'mobilePpt')) return wait('正在选择 PPT／电脑画面…');
               } else {
                 const v=mobileVideo();
-                state.mobileBeforeVideo=v; state.mobileBeforeSource=v?.currentSrc;
-                state.mobileBeforeTime=v?.currentTime;
+                state.mobileBeforeVideo=v; state.mobileBeforeSource=mediaSource(v);
+                state.mobileBeforeTime=v ? mediaState(v).time : null;
                 const confirm=all('button',sheet).find(n=>text(n)==='确定');
                 if (action('mobileConfirm',confirm,'mobileApplied')) return wait('正在应用 PPT／电脑画面…');
               }
@@ -232,29 +252,30 @@ const attendanceVideoProbe = r'''
   if (now-state.settledAt<600) return wait('正在等待切换后的直播画面…');
   message=state.manual ? '使用手动选择的直播画面识别' : state.phase==='ready' ?
     '已选择 PPT／电脑画面，正在识别二维码' : state.reason;
-  const videos=all('video').filter(n=>visible(n)&&n.getBoundingClientRect().width>32&&
+  const videos=all(mediaSelector).filter(n=>visible(n)&&n.getBoundingClientRect().width>32&&
     n.getBoundingClientRect().height>32);
   const primaryVideo=videos.find(n=>n.closest('.jkp-stage-layout__primary')) ||
     (mobile && videos.find(n=>!n.closest('.second-player-wrapper')));
   // Prefer the displayed main view, even if it is buffering. Never sample a
   // playing camera thumbnail while waiting for the selected PPT to become ready.
-  const video=primaryVideo || videos.sort((a,b)=>{
+  const video=primaryVideo || (!mobile ? videos.sort((a,b)=>{
     const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
     return y.width*y.height-x.width*x.height;
-  })[0];
-  if (video && !video.paused && video.readyState>=2 && video.videoWidth>0 && video.videoHeight>0) {
+  })[0] : null);
+  const playback=video && mediaState(video);
+  if (playback?.playing) {
     const r=video.getBoundingClientRect();
     const left=Math.max(0,r.left),top=Math.max(0,r.top);
     const right=Math.min(innerWidth,r.right),bottom=Math.min(innerHeight,r.bottom);
     if (right-left<=32 || bottom-top<=32) return wait('请将直播画面移到可见区域');
     if (!state.ids.has(video)) state.ids.set(video,++state.nextId);
     // Stream changes get an opaque revision; signed media URLs never leave JS.
-    if (state.lastVideo!==video || state.lastSource!==video.currentSrc) {
-      state.lastVideo=video; state.lastSource=video.currentSrc; state.revision++;
+    if (state.lastVideo!==video || state.lastSource!==mediaSource(video)) {
+      state.lastVideo=video; state.lastSource=mediaSource(video); state.revision++;
     }
-    return JSON.stringify({playing:true,time:video.currentTime,message,viewState:state.phase,
+    return JSON.stringify({playing:true,time:playback.time,renderer:playback.renderer,message,viewState:state.phase,
       frameKey:[state.ids.get(video),state.revision,left,top,right,bottom,
-        video.videoWidth,video.videoHeight].join(':'),
+        playback.width,playback.height].join(':'),
       x:left/innerWidth,y:top/innerHeight,width:(right-left)/innerWidth,height:(bottom-top)/innerHeight});
   }
   const buttons=all('a,button,[role=tab],[role=button],.tab-item');
@@ -267,12 +288,24 @@ const attendanceVideoProbe = r'''
     state.liveSelected=true; ongoing[0].click(); return wait('正在播放当前直播');
   }
   if (video && !state.playTried) {
-    state.playTried=true; video.play().catch(()=>{});
+    state.playTried=true;
+    if (video.tagName==='VIDEO') video.play().catch(()=>{});
+    else {
+      const controls=video.closest('.jy-kmedia-mobile-player')?.querySelector('.jy-mobile-player-control-wrap');
+      const play=controls && all('.play-btn',controls).find(n=>n.title==='播放'&&visible(n));
+      if (enabled(play)) play.click();
+    }
   }
+  const reason=!video ? '未找到可见的直播播放画面' : video.tagName==='VIDEO' ?
+    (video.readyState<2 || !video.videoWidth ? '直播画面尚未就绪，正在等待加载' :
+      '直播视频已暂停，请点击播放器的播放按钮') :
+    '电脑画面播放器尚未开始计时，请点击播放或等待加载';
+  const waitReason=!video ? 'missingRenderer' : video.tagName==='VIDEO' ?
+    (video.readyState<2 || !video.videoWidth ? 'videoLoading' : 'videoPaused') : 'canvasNotPlaying';
   const frames=all('iframe').filter(visible).map(n=>n.src).filter(u=>/^https:\/\//.test(u));
   return JSON.stringify({playing:false,frame:frames.length===1?frames[0]:null,
-    viewState:state.phase,message:ongoing.length>1?'存在多个直播，请在页面中选择当前课程':
-      (message ? message+'；等待直播开始或点击播放' : '等待直播开始或点击播放')});
+    waitReason,viewState:state.phase,message:ongoing.length>1?'存在多个直播，请在页面中选择当前课程':
+      (message ? message+'；'+reason : reason)});
 })()
 ''';
 

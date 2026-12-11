@@ -53,6 +53,7 @@ class _AttendanceWebPageState extends State<AttendanceWebPage>
   final _videoSampling = AttendanceVideoSampling();
   final _captureViewKey = GlobalKey();
   bool _manualView = false;
+  String? _lastProbeDiagnostic;
   final Set<String> _visitedFrames = {};
   bool _sawCourse = false, _connected = false;
   bool _canvasSessionAttempted = false;
@@ -335,6 +336,30 @@ class _AttendanceWebPageState extends State<AttendanceWebPage>
         await web.runJavaScriptReturningResult(attendanceVideoProbe),
       );
       if (!_active || epoch != _generation) return;
+      // Record only bounded state names; never log frames, QR links or tokens.
+      String stateName(Object? value, Set<String> allowed) =>
+          value is String && allowed.contains(value) ? value : 'unknown';
+      final diagnostic = 'playing=${frame['playing'] == true} '
+          'renderer=${stateName(frame['renderer'], {'video', 'canvas'})} '
+          'view=${stateName(frame['viewState'], {
+            'discovering',
+            'switching',
+            'ready',
+            'fallback',
+            'manual'
+          })} '
+          'wait=${stateName(frame['waitReason'], {
+            'viewSelection',
+            'notStarted',
+            'missingRenderer',
+            'videoLoading',
+            'videoPaused',
+            'canvasNotPlaying'
+          })}';
+      if (diagnostic != _lastProbeDiagnostic) {
+        _lastProbeDiagnostic = diagnostic;
+        debugPrint('[AttendanceVideo] $diagnostic');
+      }
       final waiting = frame['liveState'] == 'notStarted';
       if (waiting || frame['playing'] == true) _limit?.cancel();
       if (waiting != _waitingLive) {

@@ -5,6 +5,9 @@ import 'package:intl/intl.dart';
 
 import '../models/app_theme.dart';
 import '../models/course.dart';
+import '../models/common_website.dart';
+import '../models/graduate_exam.dart';
+import 'authenticated_web_page.dart';
 import '../models/teaching_calendar.dart';
 import '../services/message_feed.dart';
 import '../state/app_controller.dart';
@@ -67,11 +70,38 @@ class _HomePageState extends State<HomePage> {
         builder: (context, _) {
           final now = shanghaiNow();
           final week = app.currentAcademicWeekInTerm;
-          final todayCourses = app.getEffectiveCoursesForDate(now);
+          final exams = app.examsForDate(now);
+          final isExamWeek = week != null && app.examWeeks.contains(week);
+          final classes =
+              isExamWeek ? <Course>[] : app.getEffectiveCoursesForDate(now);
+          final todayCourses = [...classes];
+          for (final exam in exams) {
+            final match = exam.match(app.courses);
+            final candidates = classes
+                .where(
+                    (course) => course.courseIdentity == match?.courseIdentity)
+                .toList()
+              ..sort((a, b) => (a.startMinutes - exam.start)
+                  .abs()
+                  .compareTo((b.startMinutes - exam.start).abs()));
+            final entry = exam.asCourse(app.courses);
+            if (candidates.isNotEmpty) {
+              final original = candidates.first;
+              final index =
+                  todayCourses.indexWhere((course) => course.id == original.id);
+              if (index >= 0) {
+                todayCourses[index] = entry;
+              } else {
+                todayCourses.add(entry);
+              }
+            } else {
+              todayCourses.add(entry);
+            }
+          }
+          todayCourses.sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
           final featured = featuredCourseAt(todayCourses, now);
           final makeupMessage =
               app.teachingCalendar.ruleFor(now)?.makeupMessage;
-          final isExamWeek = week != null && app.examWeeks.contains(week);
           final brightness = Theme.of(context).brightness;
           return ColoredBox(
             key: const Key('home-page-background'),
@@ -122,6 +152,8 @@ class _HomePageState extends State<HomePage> {
                           _TodayList(
                             app: app,
                             courses: todayCourses,
+                            exams: exams,
+                            examWeek: isExamWeek,
                             featured: featured.course,
                             isInClass: featured.isInClass,
                             isActive: widget.isActive,
@@ -275,6 +307,8 @@ class _TodayList extends StatelessWidget {
   const _TodayList({
     required this.app,
     required this.courses,
+    required this.exams,
+    required this.examWeek,
     required this.featured,
     required this.isInClass,
     required this.isActive,
@@ -282,6 +316,8 @@ class _TodayList extends StatelessWidget {
   });
   final AppController app;
   final List<Course> courses;
+  final List<GraduateExam> exams;
+  final bool examWeek;
   final Course? featured;
   final bool isInClass;
   final bool isActive;
@@ -308,7 +344,11 @@ class _TodayList extends StatelessWidget {
                   ),
                 )),
                 Text(
-                  '${courses.length} 门课',
+                  examWeek
+                      ? '${exams.length} 场考试'
+                      : exams.isEmpty
+                          ? '${courses.length} 门课'
+                          : '${courses.length - exams.length} 门课 · ${exams.length} 场考试',
                   style: TextStyle(
                     fontSize: 13,
                     color: Theme.of(context).colorScheme.primary,
@@ -316,10 +356,28 @@ class _TodayList extends StatelessWidget {
                 ),
               ],
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.event_available_outlined),
+                label: const Text('同步我的考试'),
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => AuthenticatedWebPage(
+                    title: '研究生应用管理平台',
+                    initialUrl: graduateSchoolUrl,
+                    targetHost: 'yjs.sjtu.edu.cn',
+                    preferSsoLogin: true,
+                    app: app,
+                  ),
+                )),
+              ),
+            ),
             const SizedBox(height: 12),
             if (featured != null)
               _NextClass(
                 course: featured!,
+                exam: featured!.id.startsWith('exam:'),
                 isInClass: isInClass,
                 isActive: isActive,
                 onCurrentClassEnded: onCurrentClassEnded,
@@ -328,13 +386,16 @@ class _TodayList extends StatelessWidget {
             else
               _EmptyState(
                   hasCourses: courses.isNotEmpty,
-                  message: app.teachingCalendar
-                      .ruleFor(shanghaiNow())
-                      ?.emptyMessage),
+                  message: examWeek
+                      ? '今日暂无考试安排'
+                      : app.teachingCalendar
+                          .ruleFor(shanghaiNow())
+                          ?.emptyMessage),
             const SizedBox(height: 18),
             for (final course in courses)
               CourseTile(
                 course: course,
+                nameSuffix: course.id.startsWith('exam:') ? '（考试）' : '',
                 highlight: course.id == featured?.id,
                 onTap: () => _openCourse(context, course),
               ),
@@ -346,7 +407,14 @@ class _TodayList extends StatelessWidget {
   void _openCourse(BuildContext context, Course course) =>
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => CourseDetailPage(app: app, course: course),
+          builder: (_) => CourseDetailPage(
+            app: app,
+            course: exams
+                    .where((exam) => 'exam:${exam.key}' == course.id)
+                    .firstOrNull
+                    ?.match(app.courses) ??
+                course,
+          ),
         ),
       );
 }
@@ -469,12 +537,14 @@ class _MessageTile extends StatelessWidget {
 class _NextClass extends StatefulWidget {
   const _NextClass({
     required this.course,
+    required this.exam,
     required this.isInClass,
     required this.isActive,
     required this.onCurrentClassEnded,
     required this.onTap,
   });
   final Course course;
+  final bool exam;
   final bool isInClass;
   final bool isActive;
   final VoidCallback onCurrentClassEnded;
@@ -569,7 +639,7 @@ class _NextClassState extends State<_NextClass> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '正在上课',
+                            widget.exam ? '正在考试' : '正在上课',
                             style: TextStyle(
                               color: foreground.withValues(alpha: .86),
                               fontSize: 12,
@@ -596,7 +666,7 @@ class _NextClassState extends State<_NextClass> {
                       )
                     else
                       Text(
-                        '下一节课',
+                        widget.exam ? '下一场考试' : '下一节课',
                         style: TextStyle(
                           color: foreground.withValues(alpha: .78),
                           fontSize: 12,
@@ -604,7 +674,7 @@ class _NextClassState extends State<_NextClass> {
                       ),
                     const SizedBox(height: 3),
                     Text(
-                      widget.course.name,
+                      '${widget.course.name}${widget.exam ? '（考试）' : ''}',
                       style: TextStyle(
                         color: foreground,
                         fontSize: 18,

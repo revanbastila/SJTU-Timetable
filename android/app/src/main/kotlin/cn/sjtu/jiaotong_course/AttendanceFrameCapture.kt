@@ -9,6 +9,7 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
+import android.util.Log
 import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -30,6 +31,14 @@ class AttendanceFrameCapture(private val activity: MainActivity, private val eng
     private val main = Handler(Looper.getMainLooper())
     private var busy = false
     private var closed = false
+    private var lastOutcome: String? = null
+    private fun outcome(value: String) {
+        if (value != lastOutcome) {
+            lastOutcome = value
+            // No image content, decoded link, course identifiers or credentials.
+            Log.i("AttendanceFrame", value)
+        }
+    }
     private fun renderingSurface(view: View): FlutterSurfaceView? {
         if (view is FlutterSurfaceView) return view
         if (view is ViewGroup) for (i in 0 until view.childCount) {
@@ -124,7 +133,10 @@ class AttendanceFrameCapture(private val activity: MainActivity, private val eng
             val listener=PixelCopy.OnPixelCopyFinishedListener { status ->
                 if (closed || generation.get() != epoch || status != PixelCopy.SUCCESS) {
                     bitmap.recycle(); busy=false
-                    if (status != PixelCopy.SUCCESS) result.error("capture_failed","无法取得直播画面，播放器可能受保护",null)
+                    if (status != PixelCopy.SUCCESS) {
+                        outcome("pixel_copy_failed:$status")
+                        result.error("capture_failed","无法取得直播画面，播放器可能受保护",null)
+                    }
                     else result.success(null)
                     return@OnPixelCopyFinishedListener
                 }
@@ -153,8 +165,13 @@ class AttendanceFrameCapture(private val activity: MainActivity, private val eng
                     main.post {
                         busy=false
                         if (closed || generation.get()!=epoch) result.success(null)
-                        else if (black) result.error("black_frame","未能取得有效视频画面",null)
-                        else result.success(qr)
+                        else if (black) {
+                            outcome("black_frame")
+                            result.error("black_frame","未能取得有效视频画面",null)
+                        } else {
+                            outcome(if (qr != null) "qr_decoded" else "frame_without_qr")
+                            result.success(qr)
+                        }
                     }
                 } } catch (_: java.util.concurrent.RejectedExecutionException) {
                     bitmap.recycle(); busy=false; result.success(null)
@@ -166,6 +183,7 @@ class AttendanceFrameCapture(private val activity: MainActivity, private val eng
             else PixelCopy.request(activity.window,rect,bitmap,listener,main)
         } catch (_: Exception) {
             bitmap.recycle(); busy=false
+            outcome("pixel_copy_exception")
             result.error("capture_failed","无法取得直播画面",null)
         }
     }

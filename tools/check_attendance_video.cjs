@@ -169,4 +169,57 @@ test('course-list not-started labels never suppress a playing live',()=>{
  f.d.body.insertAdjacentHTML('beforeend','<button>另一节课直播未开始</button>');f.finish();
  assert(f.run().playing);assert.notEqual(f.run().liveState,'notStarted');
 });
+function canvasFixture(){
+ const f=mobileFixture({dual:false,alreadyPpt:true,applyWorks:false});
+ const root=f.d.createElement('div');root.className='jy-kmedia-mobile-player';
+ f.main.replaceWith(root);root.append(f.main);f.main.style.display='none';
+ root.insertAdjacentHTML('afterbegin','<canvas id="kmd-m-canvas-player" width="1920" height="1080"></canvas>');
+ root.insertAdjacentHTML('beforeend','<div class="jy-mobile-player-control-wrap"><div class="control-wrap__bottom"><div class="play-btn" title="暂停"></div><span class="control-text">14:03:12</span></div><div class="control-wrap__top-right"><span class="control-text">59:38</span></div></div>');
+ const canvas=root.querySelector('canvas');canvas._rect=f.main._rect;
+ const secondary=f.d.createElement('div');secondary.className='second-player-wrapper';
+ f.camera.replaceWith(secondary);secondary.append(f.camera);
+ return {...f,root,canvas,clock:root.querySelector('.control-text'),play:root.querySelector('.play-btn')};
+}
+test('KMedia live canvas with its own playback clock produces the displayed primary crop',()=>{
+ const f=canvasFixture();let r=f.finish();assert(r.playing);assert.equal(r.renderer,'canvas');
+ assert.equal(r.time,14*3600+3*60+12);assert.equal(r.x,0);assert.equal(r.width,.8);
+ f.clock.textContent='14:03:13';const next=f.tick();assert.equal(next.frameKey,r.frameKey);assert(next.time>r.time);
+});
+test('canvas playback state is read from its own player even when native controls auto-hide',()=>{
+ const f=canvasFixture();f.root.querySelector('.jy-mobile-player-control-wrap').style.opacity='0';
+ assert(f.finish().playing);
+});
+test('unbound canvas and pause posters are never used as live renderers',()=>{
+ const f=canvasFixture();f.canvas.removeAttribute('id');assert(!f.finish().playing);
+ f.canvas.id='kmd-m-canvas-player';f.root.className='poster';assert(!f.run().playing);
+});
+test('loading primary canvas never falls back to a playing secondary teacher camera',()=>{
+ const f=canvasFixture();f.canvas.width=0;assert(!f.finish().playing);
+ assert.equal(f.run().waitReason,'canvasNotPlaying');
+});
+test('missing or invalid live clock cannot authorize canvas sampling',()=>{
+ const f=canvasFixture();f.clock.textContent='加载中';assert(!f.finish().playing);
+ for(const value of ['14:99:12','14:03:99','NaN','']) {f.clock.textContent=value;assert(!f.run().playing);}
+ f.clock.remove();assert(!f.run().playing);
+});
+test('stopped canvas and unrelated playback controls cannot authorize primary sampling',()=>{
+ const f=canvasFixture();f.play.title='播放';assert(!f.finish().playing);
+ f.root.querySelector('.jy-mobile-player-control-wrap').remove();assert(!f.run().playing);
+});
+test('hidden canvas cannot replace the actual playing HTML video',()=>{
+ const f=canvasFixture();f.canvas.style.display='none';f.main.style.display='block';
+ const r=f.finish();assert(r.playing);assert.equal(r.renderer,'video');
+});
+test('live canvas never permits sampling from an active historical replay tab',()=>{
+ const f=canvasFixture();f.d.body.insertAdjacentHTML('afterbegin','<div role="tab" aria-selected="true">点播</div><div role="tab">直播</div>');
+ assert(!f.finish().playing);
+});
+test('late live canvas restarts view discovery after an empty player',()=>{
+ const f=canvasFixture(),module=f.root.closest('.live-detail-mobile');module.remove();
+ f.finish();f.advance(180000);f.d.body.append(module);assert(f.finish().playing);
+});
+test('manual live view stays selected for the canvas renderer',()=>{
+ const f=canvasFixture();f.manual();const r=f.finish();assert(r.playing);assert.equal(r.viewState,'manual');
+ assert.equal(f.toggle.getAttribute('aria-checked'),'false');assert.equal(f.sheet.style.display,'none');
+});
 console.log(count+' attendance JavaScript checks passed.');

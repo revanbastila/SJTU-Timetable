@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import '../models/graduate_exam.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -121,6 +123,66 @@ class AppController extends ChangeNotifier {
       _fallbackTermStart = calendarCivilDate(value);
   int get totalWeeks => currentSemester?.totalWeeks ?? _fallbackTotalWeeks;
   set totalWeeks(int value) => _fallbackTotalWeeks = value;
+  List<GraduateExam> _exams = const [];
+
+  List<GraduateExam> examsForDate(DateTime date) =>
+      _exams.where((exam) => exam.date == calendarCivilDate(date)).toList();
+
+  Future<int> importGraduateExams(
+      List<GraduateExam> exams, String account) async {
+    if (!loggedIn || username != account || exams.isEmpty) return 0;
+    final generation = _sessionGeneration;
+    final prefs = await SharedPreferences.getInstance();
+    if (_disposed ||
+        !loggedIn ||
+        username != account ||
+        generation != _sessionGeneration) {
+      return 0;
+    }
+    // The school page may be paginated or filtered. Replace rows we can verify
+    // by course and date and preserve rows from other pages.
+    final updated = {
+      for (final exam in _exams) exam.key: exam,
+      for (final exam in exams) exam.key: exam
+    };
+    final next = updated.values
+        .where((exam) => !exam.date.isBefore(calendarCivilDate(_calendarClock())
+            .subtract(const Duration(days: 365))))
+        .toList()
+      ..sort((a, b) {
+        final day = a.date.compareTo(b.date);
+        return day == 0 ? a.start.compareTo(b.start) : day;
+      });
+    await prefs.setString('graduateExams_$account',
+        jsonEncode(next.map((exam) => exam.toJson()).toList()));
+    if (_disposed ||
+        !loggedIn ||
+        username != account ||
+        generation != _sessionGeneration) {
+      return 0;
+    }
+    _exams = next;
+    notifyListeners();
+    return exams.length;
+  }
+
+  void _restoreGraduateExams(SharedPreferences prefs, String account) {
+    _exams = const [];
+    try {
+      final data =
+          jsonDecode(prefs.getString('graduateExams_$account') ?? '[]');
+      if (data is List) {
+        _exams = data
+            .whereType<Map>()
+            .map(GraduateExam.parse)
+            .whereType<GraduateExam>()
+            .toList();
+      }
+    } on FormatException {
+      // An unreadable cache should not prevent the app from opening.
+    }
+  }
+
   List<int> get examWeeks => currentSemester?.examWeeks ?? const [];
   int selectedWeek = 1;
   bool dynamicWeekDisplay = true;
@@ -482,6 +544,7 @@ class AppController extends ChangeNotifier {
     _readMessageIds = prefs.getStringList(_readMessagesKey)?.toSet() ?? {};
     rememberMe = prefs.getBool('rememberMe') ?? false;
     loggedIn = rememberMe && username.isNotEmpty;
+    if (loggedIn) _restoreGraduateExams(prefs, username);
     if (!loggedIn) unawaited(CanvasAnnouncementSync.disable());
     if (rememberMe) {
       try {
@@ -638,8 +701,9 @@ class AppController extends ChangeNotifier {
     String studentName = '',
   }) async {
     final normalizedUsername = value.trim();
-    if (username != normalizedUsername) {
+    if (!loggedIn || username != normalizedUsername) {
       final prefs = await SharedPreferences.getInstance();
+      _restoreGraduateExams(prefs, normalizedUsername);
       final verified =
           prefs.getString('studentProfileSource_$normalizedUsername') ==
               _verifiedProfileSource;
@@ -1010,6 +1074,7 @@ class AppController extends ChangeNotifier {
     canvasSyncCompleted = 0;
     canvasSyncTotal = 0;
     username = '';
+    _exams = const [];
     studentNumber = '';
     studentName = '';
     studentCollege = '';

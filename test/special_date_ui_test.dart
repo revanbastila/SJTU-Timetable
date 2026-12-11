@@ -1,7 +1,9 @@
 import 'support/memory_database.dart';
 import 'dart:convert';
+import 'package:jiaotong_course/models/graduate_exam.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jiaotong_course/models/teaching_calendar.dart';
 import 'package:jiaotong_course/pages/home_page.dart';
 import 'package:jiaotong_course/pages/week_page.dart';
@@ -166,7 +168,15 @@ void main() {
       ..courses = [
         for (var i = 0; i < 8; i++) lesson('Course $i', today.weekday, [3])
       ]
-      ..teachingCalendar = calendar();
+      ..teachingCalendar = calendar()
+      ..username = 'exam-fixture'
+      ..loggedIn = true;
+    SharedPreferences.setMockInitialValues({});
+    await app.importGraduateExams([
+      for (var i = 0; i < 8; i++)
+        GraduateExam(
+            'Course $i', '', today, 480 + i * 60, 540 + i * 60, '考试地点 $i', ''),
+    ], 'exam-fixture');
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final width in [320.0, 390.0]) {
       await tester.binding.setSurfaceSize(Size(width, 800));
@@ -206,13 +216,13 @@ void main() {
                   of: find.byType(ListView).first,
                   matching: find.byType(Scrollable))
               .first;
-          await tester.scrollUntilVisible(find.text('Course 7'), 200,
+          await tester.scrollUntilVisible(find.text('Course 7（考试）'), 200,
               scrollable: vertical);
           // scrollUntilVisible stops once the top enters the viewport; bring
           // the complete text into view before comparing its bottom edge.
-          await tester.ensureVisible(find.text('Course 7'));
+          await tester.ensureVisible(find.text('Course 7（考试）'));
           await tester.pumpAndSettle();
-          expect(tester.getRect(find.text('Course 7')).bottom,
+          expect(tester.getRect(find.text('Course 7（考试）')).bottom,
               lessThan(tester.getRect(banner).top));
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox.shrink());
