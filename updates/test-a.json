@@ -2,42 +2,42 @@
   "schemaVersion": 1,
   "channel": "test-a",
   "packageName": "cn.sjtu.jiaotong_course.slimtest.a",
-  "versionName": "1.14.27.14",
-  "versionCode": 101,
-  "releaseTag": "v1.14.27.14-test",
-  "releaseName": "交大课表 1.14.27.14 · A 测试版",
-  "releasePageUrl": "https://github.com/revanbastila/SJTU-Timetable/releases/tag/v1.14.27.14-test",
-  "publishedAt": "2026-12-11T19:07:10Z",
-  "releaseNotes": "- 修复 jAccount 登录回跳后考试页面路由丢失时无法继续同步的问题。\n- 单条记录缺少日期或时间时，同步其他有效记录并保留已缓存的考试安排。\n- 按学校登录、页面加载、列表读取和翻页显示同步失败阶段，可从今日课程继续访问学校考试页面。\n- 346 项 Flutter 测试通过，1 项跳过。真实账号的失败现场仍待真机核验。",
-  "sourceCommit": "4ee5d0101f0b6a86cac0d5a449dc219ca1d9f268",
+  "versionName": "1.14.27.15",
+  "versionCode": 102,
+  "releaseTag": "v1.14.27.15-test",
+  "releaseName": "交大课表 1.14.27.15 · A 测试版",
+  "releasePageUrl": "https://github.com/revanbastila/SJTU-Timetable/releases/tag/v1.14.27.15-test",
+  "publishedAt": "2026-12-11T19:51:58Z",
+  "releaseNotes": "- 登录应用后，自动读取学校考试应用加载的数据，并从表格文本和单元格属性补取日期和起止时间。\n- 支持紧凑日期和分开的开始、结束字段。考试自动写入今日课程和周课表。\n- 考试同步失败后可在应用内重试。学校要求验证时，通过应用的正常登录流程更新会话。\n- 347 项 Flutter 测试通过，1 项跳过。结构化响应、表格提示属性与自动导入已使用模拟数据验证，真实账号响应仍待真机核验。",
+  "sourceCommit": "640f42b60d3752fe07f2f6a9ea41ccee8eed84cf",
   "assets": [
     {
       "abi": "arm64-v8a",
-      "name": "jiaotong_course-1.14.27.14-test-arm64-v8a.apk",
-      "size": 10326874,
-      "sha256": "2491662ddf3424e6872072ea37e6bc3151c51163342b31a463529bc1f0b7370f",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.14-test/jiaotong_course-1.14.27.14-test-arm64-v8a.apk"
+      "name": "jiaotong_course-1.14.27.15-test-arm64-v8a.apk",
+      "size": 10327186,
+      "sha256": "d6d9d87d0d95a5bd2c7f8b447b1cc33e960a81f7e2db75a2afe4405464947a7d",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.15-test/jiaotong_course-1.14.27.15-test-arm64-v8a.apk"
     },
     {
       "abi": "armeabi-v7a",
-      "name": "jiaotong_course-1.14.27.14-test-armeabi-v7a.apk",
-      "size": 9873822,
-      "sha256": "eb50c6f4c5f45bbf95bc2b81b992d9c9fa7c32da01c980f07eca6ac8cdde23e5",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.14-test/jiaotong_course-1.14.27.14-test-armeabi-v7a.apk"
+      "name": "jiaotong_course-1.14.27.15-test-armeabi-v7a.apk",
+      "size": 9871358,
+      "sha256": "6fe895074f77c4ee554d066a84576d69dc88971e1be1e150d76f3a432429490f",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.15-test/jiaotong_course-1.14.27.15-test-armeabi-v7a.apk"
     },
     {
       "abi": "x86_64",
-      "name": "jiaotong_course-1.14.27.14-test-x86_64.apk",
-      "size": 10534178,
-      "sha256": "55d5856a6433de8064355b1ebcced4db8f46f7b61d5b61cefd323623528ef810",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.14-test/jiaotong_course-1.14.27.14-test-x86_64.apk"
+      "name": "jiaotong_course-1.14.27.15-test-x86_64.apk",
+      "size": 10532234,
+      "sha256": "7af65bbcfd96ba026f793154f306b4c90b06172d710bcbb749255f5b741dd8b8",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.15-test/jiaotong_course-1.14.27.15-test-x86_64.apk"
     },
     {
       "abi": "universal",
-      "name": "jiaotong_course-1.14.27.14-test-universal.apk",
-      "size": 27140228,
-      "sha256": "bb2b958b7f4c043bf895e21f0ce23813ff5baa5d73c2ef88c250524710b71b25",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.14-test/jiaotong_course-1.14.27.14-test-universal.apk"
+      "name": "jiaotong_course-1.14.27.15-test-universal.apk",
+      "size": 27136000,
+      "sha256": "984c2987ee08602b41ea5afbd73a2a5ff0c35c6c15f4320ab1c7dd5245339114",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.15-test/jiaotong_course-1.14.27.15-test-universal.apk"
     }
   ]
 }
