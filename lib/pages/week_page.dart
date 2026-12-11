@@ -739,11 +739,16 @@ class _TimetableState extends State<_Timetable> {
                     (nameStyle.fontSize ?? 10.5) * (nameStyle.height ?? 1);
                 final exam =
                     widget.examsByCourse['${course.weekday}:${course.id}'];
-                final location = exam == null
-                    ? _locationLines(course.location)
-                    : [exam.venue, exam.time]
-                        .where((line) => line.isNotEmpty)
-                        .join('\n');
+                final location = _locationLines(course.location);
+                final examStyle = TextStyle(
+                  color: Colors.white,
+                  fontSize: compact ? 8.2 : 9,
+                  height: 1.1,
+                );
+                final examGap = MediaQuery.textScalerOf(context)
+                        .scale(examStyle.fontSize!) *
+                    examStyle.height! *
+                    2;
                 final content = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -755,14 +760,20 @@ class _TimetableState extends State<_Timetable> {
                     ),
                     if (exam != null && !widget.examWeek)
                       Text('（考试）', softWrap: false, style: nameStyle),
-                    if (!widget.showWeeks && !widget.examWeek)
+                    if (!widget.showWeeks && exam == null)
                       SizedBox(
                         key: ValueKey('course-title-space-${course.id}'),
-                        height:
-                            math.max(0, blankLines - (exam != null ? 1 : 0)) *
-                                titleLineHeight,
+                        height: blankLines * titleLineHeight,
                       ),
-                    if (location.isNotEmpty) ...[
+                    if (exam != null) ...[
+                      if (exam.venue.isNotEmpty) ...[
+                        SizedBox(height: examGap),
+                        Text(exam.venue, style: examStyle),
+                      ],
+                      SizedBox(height: examGap),
+                      Text(exam.time, style: examStyle),
+                    ],
+                    if (exam == null && location.isNotEmpty) ...[
                       SizedBox(
                           height: widget.showWeeks
                               ? MediaQuery.textScalerOf(context)
@@ -824,7 +835,7 @@ class _TimetableState extends State<_Timetable> {
                 );
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(6, 5, 5, 3),
-                  child: widget.showWeeks || widget.examWeek
+                  child: widget.showWeeks || exam != null
                       ? SingleChildScrollView(child: content)
                       : content,
                 );

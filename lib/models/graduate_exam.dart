@@ -19,7 +19,7 @@ class GraduateExam {
   String get key => '${code.isEmpty ? name : code}:${calendarDateKey(date)}';
   String get time => '${clockLabel(start)}–${clockLabel(end)}';
   String get venue => [
-        location,
+        formatExamLocation(location),
         if (seat.isNotEmpty) '座位 $seat',
       ].where((value) => value.isNotEmpty).join(' · ');
 
@@ -133,4 +133,22 @@ class GraduateExam {
       field('seat'),
     );
   }
+}
+
+/// Format imported and cached locations alike, preserving room identifiers.
+String formatExamLocation(String location) {
+  final withoutSuffix = location
+      .trim()
+      .replaceFirst(RegExp(r'\s*[-－–—]\s*20\d{2}(?:0[1-9]|1[0-2])$'), '');
+  const buildings = {
+    'XSY': '新上院',
+    'DSY': '东上院',
+    'DZY': '东中院',
+    'DXY': '东下院',
+  };
+  return withoutSuffix.replaceAllMapped(
+    RegExp(r'(^|[^a-zA-Z0-9])(XSY|DSY|DZY|DXY)(?![a-zA-Z](?!\d))',
+        caseSensitive: false),
+    (match) => '${match[1]}${buildings[match[2]!.toUpperCase()]}',
+  );
 }

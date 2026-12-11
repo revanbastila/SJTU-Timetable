@@ -99,6 +99,16 @@ void main() {
         found.time);
   });
 
+  test('exam venues expand known buildings and strip trailing year/month', () {
+    final exam = GraduateExam(
+        '测试课程', '', DateTime(2027, 1, 7), 775, 940, 'XSY-N100-202609', '12');
+    expect(exam.venue, '新上院-N100 · 座位 12');
+    expect(exam.asCourse([]).location, exam.venue);
+    expect(formatExamLocation('徐汇校区 xsyN100－202609'), '徐汇校区 新上院N100');
+    expect(formatExamLocation('东中院1-106'), '东中院1-106');
+    expect(formatExamLocation('新上院 N100-202613'), '新上院 N100-202613');
+  });
+
   testWidgets('exam weeks use minute-proportional blocks across themes',
       (tester) async {
     final ordinary = meeting('regular', [16, 17], first: 1, last: 2);
@@ -137,7 +147,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('节次'), findsNothing);
       expect(find.byKey(const ValueKey('week-header-day-1')), findsOneWidget);
-      expect(find.text('东上院 101\n09:15–10:15'), findsOneWidget);
+      expect(find.text('东上院 101'), findsOneWidget);
+      final venue = find.text('东上院 101');
+      final time = find.text('09:15–10:15');
+      final venueStyle = tester.widget<Text>(venue).style!;
+      expect(tester.getTopLeft(time).dy - tester.getBottomLeft(venue).dy,
+          closeTo(2 * venueStyle.fontSize! * venueStyle.height!, .01));
       final first = tester.getRect(block(exam));
       final second = tester.getRect(block(longer));
       expect(second.top - first.top, closeTo(first.height * 2, .01));

@@ -30,7 +30,7 @@ const graduateExamCaptureScript = r'''
     const end = pick('考试结束时间','ksjssj','jssjs','kssjend','endtime');
     if (!name || !(date || time || (start && end))) return null;
     return {name, date, time, start, end, code:pick('课程代码','kch','kcdm','coursecode'),
-      location:pick('考试地点','考场','ksdddisplay','ksdd','kcmcdd','examlocation'),
+      location:pick('考试地点','考场','ksdddisplay','ksddmc','ksddname','examlocationname','ksdd','kcmcdd','examlocation'),
       seat:pick('座位号','zwh','seat')};
   };
   const keep = (raw, data) => {
