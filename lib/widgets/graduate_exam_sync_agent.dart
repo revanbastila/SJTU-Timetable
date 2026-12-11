@@ -51,18 +51,24 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
   }
 
   Future<Map<String, dynamic>> _read(WebViewController web,
-      {bool next = false}) async {
+      {bool next = false, bool evaluate = false}) async {
     final reply = Completer<Map<String, dynamic>>();
     _reply = reply;
     try {
       final script = graduateExamSyncScript(++_request, next: next);
-      await web
-          .loadRequest(Uri.parse('javascript:${Uri.encodeComponent(script)}'))
-          .timeout(const Duration(seconds: 3));
+      if (evaluate) {
+        // Some school documents block javascript: navigation through CSP.
+        // The bridge still delivers the result without evaluating a JSON value.
+        await web.runJavaScript(script).timeout(const Duration(seconds: 3));
+      } else {
+        await web
+            .loadRequest(Uri.parse('javascript:${Uri.encodeComponent(script)}'))
+            .timeout(const Duration(seconds: 3));
+      }
       return await reply.future.timeout(const Duration(seconds: 3),
-          onTimeout: () => const {'kind': 'waiting'});
+          onTimeout: () => const {'kind': 'noReply'});
     } on TimeoutException {
-      return const {'kind': 'waiting'};
+      return const {'kind': 'noReply'};
     } finally {
       if (identical(reply, _reply)) _reply = null;
     }
@@ -75,6 +81,13 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
     bool current() =>
         mounted && app.loggedIn && app.sessionGeneration == generation;
     var failure = GraduateExamSyncState.failed;
+    var stage = 'opening';
+    int? mainError;
+    var sawSchoolLogin = false;
+    var reopenedExam = false;
+    var missingRouteReads = 0;
+    final exams = <String, GraduateExam>{};
+    var skippedRows = false;
     try {
       final web = WebViewController();
       final auth = SchoolWebAuthenticator(web);
@@ -82,6 +95,10 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
       await web.addJavaScriptChannel('GraduateExamBridge',
           onMessageReceived: _receive);
       await web.setNavigationDelegate(NavigationDelegate(
+        onPageStarted: (_) => mainError = null,
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true) mainError = error.errorCode;
+        },
         onNavigationRequest: (request) {
           final uri = Uri.tryParse(request.url);
           if (!request.isMainFrame ||
@@ -106,22 +123,34 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
           .loadRequest(Uri.parse(GraduateNavigation.examUrl))
           .timeout(const Duration(seconds: 10));
       final stopwatch = Stopwatch()..start();
-      final exams = <String, GraduateExam>{};
       final pages = <String>{};
       String? pageCandidate;
       var loginAttempts = 0;
       var chooserAttempted = false;
+      var useEvaluate = false;
       while (current() && stopwatch.elapsed < const Duration(seconds: 65)) {
         await Future<void>.delayed(const Duration(milliseconds: 550));
         if (!current()) return;
         final uri = Uri.tryParse(
             await web.currentUrl().timeout(const Duration(seconds: 5)) ?? '');
         if (uri == null || uri.scheme != 'https') continue;
-        if (GraduateNavigation.isCallback(uri)) continue;
+        if (GraduateNavigation.isCallback(uri)) {
+          sawSchoolLogin = true;
+          stage = 'loginReturn';
+          continue;
+        }
         if (GraduateNavigation.identityHosts.contains(uri.host)) {
-          final inspected = await auth
-              .inspect(GraduateNavigation.targetHost)
-              .timeout(const Duration(seconds: 5));
+          sawSchoolLogin = true;
+          stage = 'schoolLogin';
+          SchoolPageInspection inspected;
+          try {
+            inspected = await auth
+                .inspect(GraduateNavigation.targetHost)
+                .timeout(const Duration(seconds: 5));
+          } catch (_) {
+            // OAuth can replace the document while WebView is inspecting it.
+            continue;
+          }
           if (!current()) return;
           if (inspected.kind == SchoolPageKind.challenge ||
               (inspected.kind == SchoolPageKind.login &&
@@ -141,7 +170,33 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
           continue;
         }
         if (!GraduateNavigation.isGraduatePage(uri)) continue;
-        final data = await _read(web);
+        stage = 'reading';
+        var data = await _read(web, evaluate: useEvaluate);
+        if (!current()) return;
+        if (data['kind'] == 'noReply' && !useEvaluate) {
+          useEvaluate = true;
+          data = await _read(web, evaluate: true);
+        }
+        if (data['kind'] == 'noReply') stage = 'noPageReply';
+        if (data['kind'] == 'waiting' && data['recognized'] == true) {
+          stage = 'waitingForRows';
+        }
+        if (data['kind'] == 'waiting' &&
+            !GraduateNavigation.isExamRoute(uri) &&
+            (sawSchoolLogin || GraduateNavigation.isExamApp(uri))) {
+          // jAccount's callback URL does not carry the client-side route.
+          // Give the school SPA a chance to restore it, then reopen it once.
+          if (++missingRouteReads >= 3 && !reopenedExam && current()) {
+            reopenedExam = true;
+            stage = 'reopenExam';
+            await web
+                .loadRequest(Uri.parse(GraduateNavigation.examUrl))
+                .timeout(const Duration(seconds: 10));
+            continue;
+          }
+        } else {
+          missingRouteReads = 0;
+        }
         if (!current()) return;
         if (data['kind'] == 'verification') {
           failure = GraduateExamSyncState.verification;
@@ -169,27 +224,53 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
         final parsed = rows.whereType<Map>().map(GraduateExam.parse).toList();
         if (parsed.length != rows.length ||
             parsed.any((exam) => exam == null)) {
-          break;
+          skippedRows = true;
+          stage = 'invalidRows';
         }
         pages.add(signature);
         for (final exam in parsed.whereType<GraduateExam>()) {
           exams[exam.key] = exam;
         }
         if (data['next'] != true) {
-          await app.importGraduateExams(exams.values.toList(), account,
-              complete: true, expectedGeneration: generation);
+          if (!skippedRows || exams.isNotEmpty) {
+            await app.importGraduateExams(exams.values.toList(), account,
+                complete: !skippedRows, expectedGeneration: generation);
+          }
+          if (skippedRows && exams.isNotEmpty && current()) {
+            app.finishExamSync(generation, GraduateExamSyncState.failed,
+                reason: '部分考试缺少完整日期或时间');
+          }
           return;
         }
         if (pages.length >= 30) break;
-        final next = await _read(web, next: true);
+        final next = await _read(web, next: true, evaluate: useEvaluate);
         if (!current()) return;
-        if (next['kind'] != 'navigated') break;
+        if (next['kind'] != 'navigated' && next['kind'] != 'noReply') {
+          stage = 'pagination';
+          break;
+        }
         pageCandidate = null;
       }
     } catch (error) {
       debugPrint('[graduate-exams] sync error: ${error.runtimeType}');
     } finally {
-      if (current()) app.finishExamSync(generation, failure);
+      if (current()) {
+        final reason = mainError != null
+            ? '学校考试页面加载失败，请重试'
+            : switch (stage) {
+                'schoolLogin' || 'loginReturn' => '学校登录跳转超时，请重试',
+                'noPageReply' => '考试页面未响应，请重试',
+                'waitingForRows' => '考试列表尚未加载，请重试',
+                'invalidRows' => '未读到完整考试日期和时间',
+                'pagination' => '考试列表翻页失败，请重试',
+                _ => '未能读取学校考试列表，请重试',
+              };
+        if (app.examSyncState == GraduateExamSyncState.syncing) {
+          debugPrint('[graduate-exams] stage=$stage result=${failure.name} '
+              'pageError=${mainError ?? 0} rows=${exams.length}');
+        }
+        app.finishExamSync(generation, failure, reason: reason);
+      }
       if (mounted && _web != null) setState(() => _web = null);
     }
   }

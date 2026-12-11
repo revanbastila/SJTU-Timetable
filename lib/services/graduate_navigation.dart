@@ -13,6 +13,13 @@ class GraduateNavigation {
   };
   static const callbackPath = '/gsapp/sys/yjsrzfwapp/oauth_sjtu/callback.do';
 
+  static bool isExamApp(Uri? uri) =>
+      isGraduatePage(uri) &&
+      uri!.path.toLowerCase().startsWith('/gsapp/sys/wdksapp/');
+
+  static bool isExamRoute(Uri? uri) =>
+      isExamApp(uri) && uri!.fragment.split('?').first == '/ksxxck';
+
   static bool isCallback(Uri? uri) =>
       uri?.scheme == 'https' &&
       uri?.host == targetHost &&

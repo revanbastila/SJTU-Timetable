@@ -20,6 +20,10 @@ const graduateExamProbe = r'''
       } catch (_) {}
     }
   }
+  const gridSelector = 'table,[role="grid"],[role="table"],.jqx-grid,.bh-datagrid';
+  const rowSelector = 'tr,[role="row"],.jqx-grid-row,.bh-datagrid-row';
+  const cellSelector = 'th,td,[role="columnheader"],[role="gridcell"],[role="cell"],' +
+    '.jqx-grid-cell,.jqx-grid-column-header,.bh-datagrid-cell,.bh-datagrid-column-header';
   const results = [];
   let recognized = false;
   let empty = false;
@@ -35,7 +39,7 @@ const graduateExamProbe = r'''
       [key,table.findIndex(name => rules[i].test(name))]));
   };
   const rowCells = node => [...node.children].filter(cell =>
-    cell.matches('th,td,[role="columnheader"],[role="gridcell"],[role="cell"],.jqx-grid-cell,.jqx-grid-column-header'));
+    cell.matches(cellSelector));
   const hasFields = h => h.name >= 0 && (h.date >= 0 || h.time >= 0 ||
     (h.start >= 0 && h.end >= 0));
   const addRows = (rows,h,width) => {
@@ -52,10 +56,10 @@ const graduateExamProbe = r'''
     }
   };
   for (const doc of documents) {
-    for (const grid of doc.querySelectorAll('table,[role="grid"],[role="table"],.jqx-grid')) {
+    for (const grid of doc.querySelectorAll(gridSelector)) {
       if (!visible(grid)) continue;
-      const rows = [...grid.querySelectorAll('tr,[role="row"],.jqx-grid-row')]
-        .filter(row => row.closest('table,[role="grid"],[role="table"],.jqx-grid') === grid);
+      const rows = [...grid.querySelectorAll(rowSelector)]
+        .filter(row => row.closest(gridSelector) === grid);
       let found = false;
       for (let i = 0; i < rows.length; i++) {
         const cells = rowCells(rows[i]);
@@ -65,12 +69,12 @@ const graduateExamProbe = r'''
         addRows(rows.slice(i+1),h,cells.length);
         break;
       }
-      if (!found && grid.matches('.jqx-grid')) {
-        const cells = [...grid.querySelectorAll('.jqx-grid-column-header')];
+      if (!found && grid.matches('.jqx-grid,.bh-datagrid')) {
+        const cells = [...grid.querySelectorAll('.jqx-grid-column-header,.bh-datagrid-column-header')];
         const h = heading(cells.map(label));
         if (hasFields(h)) {
           recognized = found = true;
-          const jqxRows = [...new Set([...grid.querySelectorAll('.jqx-grid-cell')]
+          const jqxRows = [...new Set([...grid.querySelectorAll('.jqx-grid-cell,.bh-datagrid-cell')]
             .map(cell => cell.parentElement))];
           addRows(jqxRows,h,cells.length);
         }
@@ -138,7 +142,7 @@ const graduateExamProbe = r'''
       if (click(training)) return {kind:'navigated'};
     }
   }
-  return {kind:'waiting'};
+  return {kind:'waiting', recognized};
 }
 ''';
 

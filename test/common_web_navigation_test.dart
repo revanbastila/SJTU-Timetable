@@ -265,6 +265,34 @@ void main() {
           isForMainFrame: true,
           url: url));
 
+  testWidgets('exam sync restores the route dropped by OAuth return',
+      (tester) async {
+    app
+      ..username = 'fixture-account'
+      ..loggedIn = true;
+    await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: GraduateExamSyncAgent(app: app))));
+    await tester.pump();
+    final controller = platform.controllers.single;
+    await controller
+        .navigate('https://yjs.sjtu.edu.cn${GraduateNavigation.callbackPath}');
+    await tester.pump(const Duration(milliseconds: 600));
+    await controller.navigate(
+        Uri.parse(GraduateNavigation.examUrl).removeFragment().toString());
+    controller.examRows = [];
+    controller.examResult = 'waiting';
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+    expect(controller.loads,
+        [GraduateNavigation.examUrl, GraduateNavigation.examUrl]);
+    controller.examResult = 'page';
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(app.examsSynced, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('login starts graduate exam sync and retries preserve cache',
       (tester) async {
     app
@@ -288,13 +316,28 @@ void main() {
 
     unawaited(app.refreshExams());
     await tester.pump();
+    final partial = platform.controllers.last;
+    partial.examRows = [
+      {'name': '另一门课', 'date': '2027-01-07 16:00-18:00'},
+      {'name': '尚未排期', 'date': ''},
+    ];
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(app.examSyncState, GraduateExamSyncState.failed);
+    expect(app.examStatusText(today: false), '部分考试缺少完整日期或时间');
+    expect(app.examsForDate(exam.date).map((it) => it.name),
+        containsAll(['刑事程序法', '另一门课']));
+
+    unawaited(app.refreshExams());
+    await tester.pump();
     final retry = platform.controllers.last;
     retry.examRows = [];
     retry.examResult = 'verification';
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump();
     expect(app.examSyncState, GraduateExamSyncState.verification);
-    expect(app.examsForDate(exam.date), [exam]);
+    expect(app.examsForDate(exam.date), contains(exam));
 
     unawaited(app.refreshExams());
     await tester.pump();

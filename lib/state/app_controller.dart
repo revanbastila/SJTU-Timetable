@@ -130,11 +130,12 @@ class AppController extends ChangeNotifier {
   Future<void>? _activeExamSync;
   GraduateExamSyncState examSyncState = GraduateExamSyncState.idle;
   bool examsSynced = false;
+  String? examSyncFailure;
 
   String examStatusText({required bool today}) {
     return switch (examSyncState) {
       GraduateExamSyncState.syncing => '正在同步考试安排…',
-      GraduateExamSyncState.failed => '考试同步失败，点击重试',
+      GraduateExamSyncState.failed => examSyncFailure ?? '考试同步失败，点击重试',
       GraduateExamSyncState.verification => '考试同步需要完成学校登录验证',
       GraduateExamSyncState.idle ||
       GraduateExamSyncState.complete =>
@@ -160,6 +161,7 @@ class AppController extends ChangeNotifier {
       finishExamSync(generation, GraduateExamSyncState.failed);
     });
     _activeExamSync = future;
+    examSyncFailure = null;
     examSyncState = GraduateExamSyncState.syncing;
     notifyListeners();
     return future.whenComplete(() {
@@ -167,13 +169,15 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  void finishExamSync(int generation, GraduateExamSyncState state) {
+  void finishExamSync(int generation, GraduateExamSyncState state,
+      {String? reason}) {
     if (_disposed ||
         !loggedIn ||
         _sessionGeneration != generation ||
         examSyncState != GraduateExamSyncState.syncing) {
       return;
     }
+    examSyncFailure = reason;
     examSyncState = state;
     notifyListeners();
   }
@@ -236,6 +240,7 @@ class AppController extends ChangeNotifier {
 
   void _restoreGraduateExams(SharedPreferences prefs, String account) {
     _exams = const [];
+    examSyncFailure = null;
     examsSynced = false;
     examSyncState = GraduateExamSyncState.idle;
     try {
@@ -1151,6 +1156,7 @@ class AppController extends ChangeNotifier {
     canvasSyncTotal = 0;
     username = '';
     _exams = const [];
+    examSyncFailure = null;
     examsSynced = false;
     examSyncState = GraduateExamSyncState.idle;
     _activeExamSync = null;
