@@ -77,6 +77,28 @@ void main() {
     expect(GraduateExam.parse({'name': '刑事程序法', 'date': '2027-01-07'}), isNull);
   });
 
+  test('exam time can come from a compact date and separate server fields', () {
+    final row = {
+      'name': '测试课程',
+      'date': '20270107',
+      'start': '1255',
+      'end': '1540'
+    };
+    final found = GraduateExam.parse(row)!;
+    expect(found.date, DateTime(2027, 1, 7));
+    expect(found.time, '12:55–15:40');
+    expect(GraduateExam.parse({...row, 'end': '2027-01-08 15:40'}), isNull);
+    expect(GraduateExam.parse({...row, 'date': '2027-02-30'}), isNull);
+    expect(GraduateExam.parse({...row, 'end': '1160'}), isNull);
+    expect(
+        GraduateExam.parse({
+          'name': '测试课程',
+          'date': '2027-1-7',
+          'time': '12：55 – 15：40',
+        })?.time,
+        found.time);
+  });
+
   testWidgets('exam weeks use minute-proportional blocks across themes',
       (tester) async {
     final ordinary = meeting('regular', [16, 17], first: 1, last: 2);

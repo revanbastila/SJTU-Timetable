@@ -1,3 +1,97 @@
+/// Observe JSON already requested by the official exam app on this device.
+const graduateExamCaptureScript = r'''
+(() => {
+  if (!/^\/gsapp\/sys\/wdksapp\//i.test(location.pathname) ||
+      window.__graduateExamCapture) return;
+  const snapshots = window.__graduateExamCapture = new Map();
+  const normalize = key => key.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+  const examRequest = raw => {
+    try {
+      const url = new URL(raw, location.href);
+      return url.origin === location.origin && /\/wdksapp\//i.test(url.pathname);
+    } catch (_) {
+      return false;
+    }
+  };
+  const getFields = row => {
+    const fields = Object.fromEntries(Object.entries(row).map(([key,value]) => [normalize(key), value]));
+    const pick = (...keys) => {
+      for (const key of keys) {
+        const value = fields[key];
+        if ((typeof value === 'number' || typeof value === 'string') && String(value).trim())
+          return String(value).trim().slice(0,256);
+      }
+      return '';
+    };
+    const name = pick('课程名称','考试课程名称','kcmc','kcmcdisplay','kcmcname','coursename');
+    const date = pick('考试日期','ksrqdisplay','ksrq','examdate');
+    const time = pick('考试时间','考试起止时间','kssjdisplay','kssj','examtime');
+    const start = pick('考试开始时间','kskssj','kssjs','kssjstart','starttime');
+    const end = pick('考试结束时间','ksjssj','jssjs','kssjend','endtime');
+    if (!name || !(date || time || (start && end))) return null;
+    return {name, date, time, start, end, code:pick('课程代码','kch','kcdm','coursecode'),
+      location:pick('考试地点','考场','ksdddisplay','ksdd','kcmcdd','examlocation'),
+      seat:pick('座位号','zwh','seat')};
+  };
+  const keep = (raw, data) => {
+    if (!examRequest(raw) || !data || typeof data !== 'object') return;
+    const rows = [];
+    let visited = 0;
+    const visit = (value, depth) => {
+      if (!value || typeof value !== 'object' || depth > 8 ||
+          ++visited > 3000 || rows.length >= 300) return;
+      if (!Array.isArray(value)) {
+        const row = getFields(value);
+        if (row) {
+          rows.push(row);
+          return;
+        }
+      }
+      for (const child of Object.values(value).slice(0,300)) visit(child, depth+1);
+    };
+    visit(data,0);
+    if (!rows.length) return;
+    const key = new URL(raw,location.href).pathname;
+    snapshots.set(key,rows);
+    if (snapshots.size > 12) snapshots.delete(snapshots.keys().next().value);
+  };
+  if (typeof fetch === 'function') {
+    const fetchPage = window.fetch;
+    window.fetch = async function(...args) {
+      const response = await fetchPage.apply(this,args);
+      try {
+        const url = response.url || args[0]?.url || args[0];
+        if (response.ok && examRequest(url) &&
+            /json/i.test(response.headers.get('content-type') || ''))
+          response.clone().json().then(data => keep(url,data)).catch(() => {});
+      } catch (_) {}
+      return response;
+    };
+  }
+  const requests = new WeakMap();
+  const open = XMLHttpRequest.prototype.open;
+  const send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function(method, url, ...args) {
+    requests.set(this, url);
+    return open.call(this, method, url, ...args);
+  };
+  XMLHttpRequest.prototype.send = function(...args) {
+    if (examRequest(requests.get(this))) {
+      this.addEventListener('load', () => {
+        if (this.status < 200 || this.status >= 300) return;
+        try {
+          const url = this.responseURL || requests.get(this);
+          if (this.responseType === 'json') keep(url,this.response);
+          else if (this.responseText.length <= 2000000)
+            keep(url,JSON.parse(this.responseText));
+        } catch (_) {}
+      }, {once:true});
+    }
+    return send.apply(this,args);
+  };
+})()
+''';
+
 /// Runs inside the school's authenticated page. Only exact menu labels are
 /// activated. Read the rendered rows rather than relying on a private API.
 const graduateExamProbe = r'''
@@ -24,6 +118,8 @@ const graduateExamProbe = r'''
   const rowSelector = 'tr,[role="row"],.jqx-grid-row,.bh-datagrid-row';
   const cellSelector = 'th,td,[role="columnheader"],[role="gridcell"],[role="cell"],' +
     '.jqx-grid-cell,.jqx-grid-column-header,.bh-datagrid-cell,.bh-datagrid-column-header';
+  const captured = documents.flatMap(doc =>
+    [...(doc.defaultView.__graduateExamCapture?.values() || [])].flat()).slice(0,300);
   const results = [];
   let recognized = false;
   let empty = false;
@@ -46,11 +142,29 @@ const graduateExamProbe = r'''
     for (const row of rows) {
       const cells = rowCells(row);
       if (cells.length !== width || !visible(row)) continue;
-      const at = i => (cells[i]?.innerText || cells[i]?.textContent || '').trim().slice(0,256);
+      const at = (i, dateColumn = false) => {
+        const cell = cells[i];
+        if (!cell) return '';
+        const inner = (cell.innerText || cell.textContent || '').trim();
+        const full = [cell, ...cell.querySelectorAll('[title],[data-value],[aria-label],time,[data-original-title]')]
+          .flatMap(node => ['datetime','data-value','title','data-original-title','aria-label']
+            .map(key => node.getAttribute(key)?.trim())).filter(Boolean);
+        // Some table cells render only the date and show the full interval
+        // in a tooltip, or split the interval into separate child elements.
+        const clockCount = text => (text.match(/\d{1,2}[:：]\d{2}/g) || []).length;
+        const complete = [inner,...full].find(text => clockCount(text) >= 2);
+        if (complete) {
+          const hasDate = text => /20\d{2}[-./年]?\d{1,2}[-./月]?\d{1,2}/.test(text);
+          if (dateColumn && !hasDate(complete) && hasDate(inner))
+            return (inner + ' ' + complete).slice(0,256);
+          return complete.slice(0,256);
+        }
+        return (full.find(text => clockCount(text) > clockCount(inner)) || inner || full[0] || '')
+          .slice(0,256);
+      };
       if (!at(h.name)) continue;
-      results.push({name:at(h.name),code:at(h.code),date:at(h.date),
-        time:h.time >= 0 ? at(h.time) : h.start >= 0 && h.end >= 0
-          ? [at(h.start),at(h.end)].join('–') : '',
+      results.push({name:at(h.name),code:at(h.code),date:at(h.date,true),
+        time:at(h.time),start:at(h.start),end:at(h.end),
         location:[at(h.campus),at(h.location)].filter(Boolean).join(' '),seat:at(h.seat)});
       if (results.length >= 300) return;
     }
@@ -123,7 +237,10 @@ const graduateExamProbe = r'''
   if (results.length || (recognized && empty) || (empty && (isExamRoute(document) || /我的考试/.test(document.title)))) {
     const next = control([...relevant], /^(下一页|Next|NextPage|›|»|>)$/i);
     if (action === 'next') return {kind: next && click(next) ? 'navigated' : 'waiting'};
-    return {kind:'page', rows:results.slice(0,300), next:!!next};
+    return {kind:'page', rows:results.slice(0,300), captured, next:!!next};
+  }
+  if (captured.length && isExamRoute(document) && action !== 'next') {
+    return {kind:'page', rows:captured, source:'capture', next:false};
   }
   if (navigate && !recognized) {
     const login = control(documents,/^(jAccount登录|使用jAccount登录|统一身份认证登录|登录)$/i);
@@ -145,9 +262,6 @@ const graduateExamProbe = r'''
   return {kind:'waiting', recognized};
 }
 ''';
-
-const graduateExamTableScript =
-    'JSON.stringify(($graduateExamProbe)().rows || [])';
 
 String graduateExamSyncScript(int request, {bool next = false}) => '''
   (() => {

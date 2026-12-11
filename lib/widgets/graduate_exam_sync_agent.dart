@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../models/graduate_exam.dart';
@@ -117,6 +119,22 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
           return NavigationDecision.prevent;
         },
       ));
+      final platform = web.platform;
+      if (platform is AndroidWebViewController) {
+        try {
+          await const MethodChannel('cn.sjtu.jiaotong_course/web_history')
+              .invokeMethod<bool>('installExamReader', {
+            'webViewIdentifier': platform.webViewIdentifier,
+            'script': graduateExamCaptureScript,
+          }).timeout(const Duration(seconds: 4));
+        } on PlatformException {
+          // Older WebView versions still support reading rendered cells.
+        } on MissingPluginException {
+          // Unit tests and unsupported platforms use the DOM reader.
+        } on TimeoutException {
+          // Continue with the DOM reader.
+        }
+      }
       if (!current()) return;
       setState(() => _web = web);
       await web
@@ -214,27 +232,59 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
         }
         final rows = data['rows'];
         if (rows is! List) break;
-        final signature = jsonEncode(rows);
+        final rawCaptured = data['captured'];
+        final captured = (rawCaptured is List ? rawCaptured : const [])
+            .whereType<Map>()
+            .map(GraduateExam.parse)
+            .whereType<GraduateExam>()
+            .toList();
+        final signature = jsonEncode([rows, data['source'], data['next']]);
         if (pages.contains(signature)) continue;
         // Wait for a second stable read, including during pagination.
         if (pageCandidate != signature) {
           pageCandidate = signature;
           continue;
         }
-        final parsed = rows.whereType<Map>().map(GraduateExam.parse).toList();
-        if (parsed.length != rows.length ||
-            parsed.any((exam) => exam == null)) {
-          skippedRows = true;
-          stage = 'invalidRows';
+        var pageHasIncompleteRows = false;
+        for (final row in rows) {
+          if (row is! Map) {
+            pageHasIncompleteRows = true;
+            continue;
+          }
+          var exam = GraduateExam.parse(row);
+          if (exam == null) {
+            final candidates = {
+              for (final item
+                  in captured.where((item) => item.name == row['name']))
+                '${item.key}:${item.time}': item,
+            };
+            // A unique time can fill a clipped cell, but only if any date
+            // shown in that cell agrees. Never pick among multiple exams.
+            if (candidates.length == 1) {
+              final item = candidates.values.single;
+              exam = GraduateExam.parse({
+                ...item.toJson(),
+                'date': '${row['date'] ?? ''} ${item.toJson()['date']}',
+                if (row['location'] is String &&
+                    (row['location'] as String).isNotEmpty)
+                  'location': row['location'],
+              });
+            }
+          }
+          if (exam == null) {
+            pageHasIncompleteRows = true;
+          } else {
+            exams[exam.key] = exam;
+          }
         }
+        skippedRows |= pageHasIncompleteRows;
+        if (skippedRows) stage = 'invalidRows';
         pages.add(signature);
-        for (final exam in parsed.whereType<GraduateExam>()) {
-          exams[exam.key] = exam;
-        }
         if (data['next'] != true) {
           if (!skippedRows || exams.isNotEmpty) {
             await app.importGraduateExams(exams.values.toList(), account,
-                complete: !skippedRows, expectedGeneration: generation);
+                complete: !skippedRows && data['source'] != 'capture',
+                expectedGeneration: generation);
           }
           if (skippedRows && exams.isNotEmpty && current()) {
             app.finishExamSync(generation, GraduateExamSyncState.failed,

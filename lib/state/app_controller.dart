@@ -136,7 +136,7 @@ class AppController extends ChangeNotifier {
     return switch (examSyncState) {
       GraduateExamSyncState.syncing => '正在同步考试安排…',
       GraduateExamSyncState.failed => examSyncFailure ?? '考试同步失败，点击重试',
-      GraduateExamSyncState.verification => '考试同步需要完成学校登录验证',
+      GraduateExamSyncState.verification => '学校会话需要验证，请重新登录应用后同步',
       GraduateExamSyncState.idle ||
       GraduateExamSyncState.complete =>
         examsSynced ? (today ? '今日暂无考试安排' : '本周暂无考试安排') : '考试安排尚未同步',

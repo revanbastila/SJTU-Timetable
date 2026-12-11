@@ -53,6 +53,7 @@ class BrowserController extends PlatformWebViewController
   int ssoChecks = 0;
   JavaScriptChannelParams? examChannel;
   List<Map<String, String>>? examRows;
+  List<Map<String, String>>? capturedExams;
   String examResult = 'page';
 
   @override
@@ -92,6 +93,7 @@ class BrowserController extends PlatformWebViewController
           'request': int.parse(request[1]!),
           'kind': examResult,
           'rows': examRows,
+          'captured': capturedExams,
           'next': false,
         })));
       }
@@ -305,7 +307,10 @@ void main() {
     expect(controller.loads.single, GraduateNavigation.examUrl);
     expect(app.examStatusText(today: false), '正在同步考试安排…');
     controller.examRows = [
-      {'name': '刑事程序法', 'date': '2027-01-07 12:55-15:40', 'location': '东上院 101'}
+      {'name': '刑事程序法', 'date': '2027-01-07', 'location': '东上院 101'}
+    ];
+    controller.capturedExams = [
+      {'name': '刑事程序法', 'date': '20270107', 'start': '1255', 'end': '1540'},
     ];
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));

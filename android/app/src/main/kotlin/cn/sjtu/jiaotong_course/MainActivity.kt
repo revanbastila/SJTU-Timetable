@@ -11,6 +11,8 @@ import android.net.Uri
 import android.util.Log
 import android.webkit.WebView
 import android.webkit.CookieManager
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -211,6 +213,18 @@ class MainActivity : FlutterActivity() {
                 return@setMethodCallHandler
             }
             when (call.method) {
+                "installExamReader" -> {
+                    val script = call.argument<String>("script")
+                    if (script.isNullOrEmpty() ||
+                        !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                        result.success(false)
+                    } else {
+                        WebViewCompat.addDocumentStartJavaScript(
+                            webView, script, setOf("https://yjs.sjtu.edu.cn")
+                        )
+                        result.success(true)
+                    }
+                }
                 "stopLoading" -> {
                     webView.stopLoading()
                     result.success(null)

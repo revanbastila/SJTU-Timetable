@@ -5,9 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../models/app_theme.dart';
 import '../models/course.dart';
-import '../services/graduate_navigation.dart';
 import '../models/graduate_exam.dart';
-import 'authenticated_web_page.dart';
 import '../models/teaching_calendar.dart';
 import '../services/message_feed.dart';
 import '../state/app_controller.dart';
@@ -358,39 +356,20 @@ class _TodayList extends StatelessWidget {
                 ),
               ],
             ),
-            if (app.examSyncState == GraduateExamSyncState.failed &&
+            if ((app.examSyncState == GraduateExamSyncState.failed ||
+                    app.examSyncState == GraduateExamSyncState.verification) &&
                 (!examWeek || featured != null))
               Text(app.examStatusText(today: true),
                   style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurfaceVariant)),
             if (app.examSyncState == GraduateExamSyncState.verification ||
                 app.examSyncState == GraduateExamSyncState.failed)
-              Wrap(
-                children: [
-                  if (app.examSyncState == GraduateExamSyncState.failed)
-                    TextButton(
-                      onPressed: app.refreshExams,
-                      child: const Text('重新同步考试'),
-                    ),
-                  TextButton(
-                    onPressed: () async {
-                      await Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => AuthenticatedWebPage(
-                          title: '我的考试',
-                          initialUrl: GraduateNavigation.examUrl,
-                          targetHost: GraduateNavigation.targetHost,
-                          preferSsoLogin: true,
-                          app: app,
-                        ),
-                      ));
-                      await app.refreshExams();
-                    },
-                    child: Text(
-                        app.examSyncState == GraduateExamSyncState.verification
-                            ? '完成学校登录验证'
-                            : '打开学校考试页面'),
-                  ),
-                ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: app.refreshExams,
+                  child: const Text('重新同步考试'),
+                ),
               )
             else if (app.examSyncState == GraduateExamSyncState.syncing &&
                 (!examWeek || featured != null))

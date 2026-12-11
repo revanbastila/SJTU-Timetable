@@ -7,8 +7,6 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../models/app_theme.dart';
-import '../models/graduate_exam.dart';
-import '../services/graduate_exam_reader.dart';
 import '../services/location_permission_service.dart';
 import '../services/android_web_history.dart';
 import '../services/graduate_navigation.dart';
@@ -55,8 +53,6 @@ class AuthenticatedWebPage extends StatefulWidget {
   final bool librarySite;
   final bool mailSite;
   final bool showCloseButton;
-
-  static const graduateExamTitle = '同步我的考试';
 
   @override
   State<AuthenticatedWebPage> createState() => _AuthenticatedWebPageState();
@@ -105,48 +101,6 @@ class _AuthenticatedWebPageState extends State<AuthenticatedWebPage> {
   Uri? _mailPendingHttpFallback;
   Uri? _canvasHomeUri;
   bool _canvasDashboardViewCheckInstalled = false;
-  bool _importingExams = false;
-
-  Future<void> _importExams() async {
-    final app = widget.app;
-    final account = app.username;
-    setState(() => _importingExams = true);
-    var message = '请进入「培养 → 我的考试」，待考试列表加载后再同步';
-    try {
-      final current = Uri.tryParse(await _web.currentUrl() ?? '');
-      if (current?.scheme == 'https' &&
-          current?.host == GraduateNavigation.targetHost) {
-        final raw =
-            await _web.runJavaScriptReturningResult(graduateExamTableScript);
-        final first = jsonDecode(raw.toString());
-        final rows = first is String ? jsonDecode(first) : first;
-        if (rows is List) {
-          final exams = rows
-              .whereType<Map>()
-              .map(GraduateExam.parse)
-              .whereType<GraduateExam>()
-              .toList();
-          if (mounted) {
-            final count = await app.importGraduateExams(exams, account);
-            if (count > 0) {
-              message = '已同步 $count 场考试。有多页时，可切到下一页继续同步';
-            } else if (rows.isNotEmpty) {
-              message = '当前页面没有可识别的完整考试日期和起止时间';
-            }
-          }
-        }
-      }
-    } catch (_) {
-      message = '读取考试失败，请确认学校页面已加载后重试';
-    } finally {
-      if (mounted) {
-        setState(() => _importingExams = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
-      }
-    }
-  }
-
   String _status = '';
 
   static const _primoHost = LibraryNavigation.primoHost;
@@ -1545,12 +1499,6 @@ class _AuthenticatedWebPageState extends State<AuthenticatedWebPage> {
               )
             : null,
         actions: [
-          if (widget.targetHost == GraduateNavigation.targetHost)
-            IconButton(
-              tooltip: AuthenticatedWebPage.graduateExamTitle,
-              onPressed: _ready && !_importingExams ? _importExams : null,
-              icon: const Icon(Icons.event_available_outlined),
-            ),
           if (_compactHistorySite || widget.showCloseButton)
             IconButton(
               tooltip: '关闭网页',

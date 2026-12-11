@@ -76,32 +76,53 @@ class GraduateExam {
     final name = field('name');
     final dateText = field('date');
     final timeText = field('time');
-    final day = RegExp(r'(\d{4})\s*[-./年]\s*(\d{1,2})\s*[-./月]\s*(\d{1,2})')
-        .firstMatch('$dateText $timeText');
-    if (name.isEmpty || day == null) return null;
-    final year = int.parse(day[1]!);
-    final month = int.parse(day[2]!);
-    final dateNumber = int.parse(day[3]!);
+    final startText = field('start');
+    final endText = field('end');
+    final datePattern = RegExp(
+        r'(?<!\d)(20\d{2}|2100)(?:\s*[-./年]\s*)?(\d{2}|\d(?=\s*[-./月]))(?:\s*[-./月]\s*)?(\d{1,2})(?!\d)');
+    final dateFields = [dateText, timeText, startText, endText];
+    final dates = dateFields
+        .expand(datePattern.allMatches)
+        .map((match) =>
+            (int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!)))
+        .toSet();
+    if (name.isEmpty || dates.length != 1) return null;
+    final (year, month, dateNumber) = dates.single;
     final date = DateTime(year, month, dateNumber);
-    if (year < 2000 ||
-        year > 2100 ||
-        date.month != month ||
-        date.day != dateNumber) {
-      return null;
-    }
-    final times = RegExp(r'(\d{1,2})[:：](\d{2})(?::\d{2})?')
-        .allMatches('$dateText $timeText')
-        .toList();
-    if (times.length != 2) return null;
-    int minute(Match match) {
+    if (date.month != month || date.day != dateNumber) return null;
+
+    final clock =
+        RegExp(r'(?<!\d)(\d{1,2})\s*[:：时]\s*(\d{2})(?::\d{2})?(?!\d)');
+    int? minute(Match match) {
       final hour = int.parse(match[1]!);
       final minute = int.parse(match[2]!);
-      return hour < 24 && minute < 60 ? hour * 60 + minute : -1;
+      return hour < 24 && minute < 60 ? hour * 60 + minute : null;
     }
 
-    final start = minute(times.first);
-    final end = minute(times.last);
-    if (start < 0 || end <= start) return null;
+    int? fieldMinute(String value) {
+      final clean = value.replaceAll(datePattern, '').trim();
+      final match = clock.firstMatch(clean);
+      if (match != null) return minute(match);
+      if (!RegExp(r'^\d{3,4}$').hasMatch(clean)) return null;
+      final number = int.parse(clean);
+      return number ~/ 100 < 24 && number % 100 < 60
+          ? number ~/ 100 * 60 + number % 100
+          : null;
+    }
+
+    int? start = fieldMinute(startText);
+    int? end = fieldMinute(endText);
+    if (start == null || end == null) {
+      for (final value in [timeText, dateText]) {
+        final times =
+            clock.allMatches(value.replaceAll(datePattern, '')).toList();
+        if (times.length != 2) continue;
+        start = minute(times.first);
+        end = minute(times.last);
+        if (start != null && end != null && end > start) break;
+      }
+    }
+    if (start == null || end == null || end <= start) return null;
     return GraduateExam(
       name,
       field('code'),
