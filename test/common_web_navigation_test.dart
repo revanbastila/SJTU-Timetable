@@ -11,6 +11,8 @@ import 'package:jiaotong_course/models/common_website.dart';
 import 'package:jiaotong_course/pages/authenticated_web_page.dart';
 import 'package:jiaotong_course/state/app_controller.dart';
 import 'package:jiaotong_course/services/school_web_auth.dart';
+import 'package:jiaotong_course/services/graduate_navigation.dart';
+import 'package:jiaotong_course/widgets/graduate_exam_sync_agent.dart';
 import 'package:webview_flutter/webview_flutter.dart' as web;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/memory_database.dart';
@@ -49,6 +51,15 @@ class BrowserController extends PlatformWebViewController
   final failedUrls = <String>{};
   int index = -1;
   int ssoChecks = 0;
+  JavaScriptChannelParams? examChannel;
+  List<Map<String, String>>? examRows;
+  String examResult = 'page';
+
+  @override
+  Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async {
+    if (params.name == 'GraduateExamBridge') examChannel = params;
+  }
+
   final scripts = <String>[];
   bool clickSsoOnContent = false;
   bool loginForm = false;
@@ -72,6 +83,20 @@ class BrowserController extends PlatformWebViewController
       void Function()? onHidePrompt}) async {}
   @override
   Future<void> loadRequest(LoadRequestParams params) async {
+    if (params.uri.scheme == 'javascript' && examChannel != null) {
+      final script = Uri.decodeComponent(params.uri.toString().substring(11));
+      final request = RegExp(r'\{request:(\d+)').firstMatch(script);
+      if (request != null && examRows != null) {
+        examChannel!.onMessageReceived(JavaScriptMessage(
+            message: jsonEncode({
+          'request': int.parse(request[1]!),
+          'kind': examResult,
+          'rows': examRows,
+          'next': false,
+        })));
+      }
+      return;
+    }
     loads.add(params.uri.toString());
     debugPrint(
         '[fixture-web] app.loadRequest ${params.uri.host}${params.uri.path}');
@@ -239,6 +264,48 @@ void main() {
           description: 'fixture network offline',
           isForMainFrame: true,
           url: url));
+
+  testWidgets('login starts graduate exam sync and retries preserve cache',
+      (tester) async {
+    app
+      ..username = 'fixture-account'
+      ..loggedIn = true;
+    await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: GraduateExamSyncAgent(app: app))));
+    await tester.pump();
+    final controller = platform.controllers.single;
+    expect(controller.loads.single, GraduateNavigation.examUrl);
+    expect(app.examStatusText(today: false), '正在同步考试安排…');
+    controller.examRows = [
+      {'name': '刑事程序法', 'date': '2027-01-07 12:55-15:40', 'location': '东上院 101'}
+    ];
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    final exam = app.examsForDate(DateTime(2027, 1, 7)).single;
+    expect(exam.venue, '东上院 101');
+    expect(app.examsSynced, isTrue);
+
+    unawaited(app.refreshExams());
+    await tester.pump();
+    final retry = platform.controllers.last;
+    retry.examRows = [];
+    retry.examResult = 'verification';
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(app.examSyncState, GraduateExamSyncState.verification);
+    expect(app.examsForDate(exam.date), [exam]);
+
+    unawaited(app.refreshExams());
+    await tester.pump();
+    platform.controllers.last.examRows = [];
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(app.examsForDate(exam.date), isEmpty);
+    expect(app.examStatusText(today: false), '本周暂无考试安排');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
       'SSO inspection uses document URL instead of transient native blank',

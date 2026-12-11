@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../models/graduate_exam.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import '../models/app_theme.dart';
 import '../models/attendance.dart';
 import '../models/canvas_data.dart';
 import '../models/course.dart';
+import '../models/graduate_exam.dart';
 import '../models/week_rules.dart';
 import '../services/app_database.dart';
 import '../services/course_matcher.dart';
@@ -36,6 +36,8 @@ class SyncSaveResult {
 }
 
 typedef SyncLoader = Future<SyncBundle?> Function();
+
+enum GraduateExamSyncState { idle, syncing, complete, failed, verification }
 
 enum CanvasSyncStage { idle, connecting, matching, details, complete, failed }
 
@@ -124,13 +126,70 @@ class AppController extends ChangeNotifier {
   int get totalWeeks => currentSemester?.totalWeeks ?? _fallbackTotalWeeks;
   set totalWeeks(int value) => _fallbackTotalWeeks = value;
   List<GraduateExam> _exams = const [];
+  Future<void> Function()? _examLoader;
+  Future<void>? _activeExamSync;
+  GraduateExamSyncState examSyncState = GraduateExamSyncState.idle;
+  bool examsSynced = false;
+
+  String examStatusText({required bool today}) {
+    return switch (examSyncState) {
+      GraduateExamSyncState.syncing => '正在同步考试安排…',
+      GraduateExamSyncState.failed => '考试同步失败，点击重试',
+      GraduateExamSyncState.verification => '考试同步需要完成学校登录验证',
+      GraduateExamSyncState.idle ||
+      GraduateExamSyncState.complete =>
+        examsSynced ? (today ? '今日暂无考试安排' : '本周暂无考试安排') : '考试安排尚未同步',
+    };
+  }
+
+  void registerExamLoader(Future<void> Function() loader) {
+    _examLoader = loader;
+    unawaited(refreshExams());
+  }
+
+  void unregisterExamLoader(Future<void> Function() loader) {
+    if (identical(_examLoader, loader)) _examLoader = null;
+  }
+
+  Future<void> refreshExams() {
+    final loader = _examLoader;
+    if (!loggedIn || loader == null) return Future<void>.value();
+    if (_activeExamSync case final active?) return active;
+    final generation = _sessionGeneration;
+    final future = Future<void>.microtask(loader).catchError((Object _) {
+      finishExamSync(generation, GraduateExamSyncState.failed);
+    });
+    _activeExamSync = future;
+    examSyncState = GraduateExamSyncState.syncing;
+    notifyListeners();
+    return future.whenComplete(() {
+      if (identical(_activeExamSync, future)) _activeExamSync = null;
+    });
+  }
+
+  void finishExamSync(int generation, GraduateExamSyncState state) {
+    if (_disposed ||
+        !loggedIn ||
+        _sessionGeneration != generation ||
+        examSyncState != GraduateExamSyncState.syncing) {
+      return;
+    }
+    examSyncState = state;
+    notifyListeners();
+  }
 
   List<GraduateExam> examsForDate(DateTime date) =>
       _exams.where((exam) => exam.date == calendarCivilDate(date)).toList();
 
-  Future<int> importGraduateExams(
-      List<GraduateExam> exams, String account) async {
-    if (!loggedIn || username != account || exams.isEmpty) return 0;
+  Future<int> importGraduateExams(List<GraduateExam> exams, String account,
+      {bool complete = false, int? expectedGeneration}) async {
+    if (!loggedIn ||
+        username != account ||
+        (!complete && exams.isEmpty) ||
+        (expectedGeneration != null &&
+            expectedGeneration != _sessionGeneration)) {
+      return 0;
+    }
     final generation = _sessionGeneration;
     final prefs = await SharedPreferences.getInstance();
     if (_disposed ||
@@ -142,7 +201,8 @@ class AppController extends ChangeNotifier {
     // The school page may be paginated or filtered. Replace rows we can verify
     // by course and date and preserve rows from other pages.
     final updated = {
-      for (final exam in _exams) exam.key: exam,
+      if (!complete)
+        for (final exam in _exams) exam.key: exam,
       for (final exam in exams) exam.key: exam
     };
     final next = updated.values
@@ -153,8 +213,12 @@ class AppController extends ChangeNotifier {
         final day = a.date.compareTo(b.date);
         return day == 0 ? a.start.compareTo(b.start) : day;
       });
-    await prefs.setString('graduateExams_$account',
-        jsonEncode(next.map((exam) => exam.toJson()).toList()));
+    await prefs.setString(
+        'graduateExams_$account',
+        jsonEncode({
+          'complete': complete || examsSynced,
+          'rows': next.map((exam) => exam.toJson()).toList(),
+        }));
     if (_disposed ||
         !loggedIn ||
         username != account ||
@@ -162,15 +226,23 @@ class AppController extends ChangeNotifier {
       return 0;
     }
     _exams = next;
+    examsSynced = complete || examsSynced;
+    if (complete || examSyncState != GraduateExamSyncState.syncing) {
+      examSyncState = GraduateExamSyncState.complete;
+    }
     notifyListeners();
     return exams.length;
   }
 
   void _restoreGraduateExams(SharedPreferences prefs, String account) {
     _exams = const [];
+    examsSynced = false;
+    examSyncState = GraduateExamSyncState.idle;
     try {
-      final data =
+      final stored =
           jsonDecode(prefs.getString('graduateExams_$account') ?? '[]');
+      final data = stored is Map ? stored['rows'] : stored;
+      examsSynced = stored is Map && stored['complete'] == true;
       if (data is List) {
         _exams = data
             .whereType<Map>()
@@ -866,6 +938,10 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshSchedule() async {
+    await Future.wait<void>([refreshExams(), refreshNow()]);
+  }
+
   Future<void> refreshNow() {
     if (!loggedIn || _loader == null) return Future<void>.value();
     final active = _activeRefresh;
@@ -1057,7 +1133,7 @@ class AppController extends ChangeNotifier {
     _timer?.cancel();
     _timer = Timer.periodic(
       Duration(minutes: refreshMinutes),
-      (_) => refreshNow(),
+      (_) => refreshSchedule(),
     );
   }
 
@@ -1075,6 +1151,9 @@ class AppController extends ChangeNotifier {
     canvasSyncTotal = 0;
     username = '';
     _exams = const [];
+    examsSynced = false;
+    examSyncState = GraduateExamSyncState.idle;
+    _activeExamSync = null;
     studentNumber = '';
     studentName = '';
     studentCollege = '';

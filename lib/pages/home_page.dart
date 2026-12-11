@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../models/app_theme.dart';
 import '../models/course.dart';
-import '../models/common_website.dart';
+import '../services/graduate_navigation.dart';
 import '../models/graduate_exam.dart';
 import 'authenticated_web_page.dart';
 import '../models/teaching_calendar.dart';
@@ -325,7 +325,7 @@ class _TodayList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
-        onRefresh: app.refreshNow,
+        onRefresh: app.refreshSchedule,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
@@ -345,7 +345,9 @@ class _TodayList extends StatelessWidget {
                 )),
                 Text(
                   examWeek
-                      ? '${exams.length} 场考试'
+                      ? (exams.isNotEmpty || app.examsSynced
+                          ? '${exams.length} 场考试'
+                          : '考试安排')
                       : exams.isEmpty
                           ? '${courses.length} 门课'
                           : '${courses.length - exams.length} 门课 · ${exams.length} 场考试',
@@ -356,23 +358,40 @@ class _TodayList extends StatelessWidget {
                 ),
               ],
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.event_available_outlined),
-                label: const Text('同步我的考试'),
-                onPressed: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => AuthenticatedWebPage(
-                    title: '研究生应用管理平台',
-                    initialUrl: graduateSchoolUrl,
-                    targetHost: 'yjs.sjtu.edu.cn',
-                    preferSsoLogin: true,
-                    app: app,
-                  ),
-                )),
-              ),
-            ),
+            if (app.examSyncState == GraduateExamSyncState.verification)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => AuthenticatedWebPage(
+                        title: '我的考试',
+                        initialUrl: GraduateNavigation.examUrl,
+                        targetHost: GraduateNavigation.targetHost,
+                        preferSsoLogin: true,
+                        app: app,
+                      ),
+                    ));
+                    await app.refreshExams();
+                  },
+                  child: const Text('完成学校登录验证'),
+                ),
+              )
+            else if (app.examSyncState == GraduateExamSyncState.failed)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: app.refreshExams,
+                  child: Text(examWeek && exams.isEmpty
+                      ? '重新同步考试'
+                      : app.examStatusText(today: true)),
+                ),
+              )
+            else if (app.examSyncState == GraduateExamSyncState.syncing &&
+                (!examWeek || featured != null))
+              Text('正在同步考试安排…',
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 12),
             if (featured != null)
               _NextClass(
@@ -387,7 +406,9 @@ class _TodayList extends StatelessWidget {
               _EmptyState(
                   hasCourses: courses.isNotEmpty,
                   message: examWeek
-                      ? '今日暂无考试安排'
+                      ? (exams.isNotEmpty
+                          ? '今日考试已结束'
+                          : app.examStatusText(today: true))
                       : app.teachingCalendar
                           .ruleFor(shanghaiNow())
                           ?.emptyMessage),

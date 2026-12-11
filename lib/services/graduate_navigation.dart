@@ -3,6 +3,14 @@
 /// can contain authorization codes and state tokens.
 class GraduateNavigation {
   static const targetHost = 'yjs.sjtu.edu.cn';
+  static const examPath = '/gsapp/sys/wdksapp/*default/index.do';
+  static const examUrl =
+      'https://yjs.sjtu.edu.cn$examPath?THEME=indigo&EMAP_LANG=zh#/ksxxck';
+  static const identityHosts = {
+    'jaccount.sjtu.edu.cn',
+    'id.sjtu.edu.cn',
+    'login.sjtu.edu.cn',
+  };
   static const callbackPath = '/gsapp/sys/yjsrzfwapp/oauth_sjtu/callback.do';
 
   static bool isCallback(Uri? uri) =>

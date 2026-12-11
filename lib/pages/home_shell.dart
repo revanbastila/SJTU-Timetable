@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/app_theme.dart';
 import '../state/app_controller.dart';
 import '../widgets/session_sync_agent.dart';
+import '../widgets/graduate_exam_sync_agent.dart';
 import '../widgets/draggable_unread_badge.dart';
 import '../widgets/canvas_announcement_observer.dart';
 import '../widgets/attendance_observer.dart';
@@ -36,8 +37,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    _firstCanvasSyncPending =
-        widget.showInitialCanvasHint &&
+    _firstCanvasSyncPending = widget.showInitialCanvasHint &&
         widget.initializeCanvas &&
         widget.app.canvas.courses.isEmpty;
     widget.app.addListener(_checkFirstCanvasSync);
@@ -102,6 +102,12 @@ class _HomeShellState extends State<HomeShell> {
             bottom: 0,
             child: SessionSyncAgent(app: widget.app),
           ),
+          if (widget.app.loggedIn)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: GraduateExamSyncAgent(app: widget.app),
+            ),
           Positioned(
             left: 12,
             right: 12,

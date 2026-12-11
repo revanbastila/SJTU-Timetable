@@ -291,6 +291,21 @@ class WeekPage extends StatelessWidget {
                           ),
                         ),
                       )),
+                      if (examWeek && displayed.isEmpty)
+                        Positioned(
+                          top: 52,
+                          left: 12,
+                          right: 12,
+                          child: Center(
+                            child: TextButton(
+                              onPressed: app.examSyncState ==
+                                      GraduateExamSyncState.syncing
+                                  ? null
+                                  : app.refreshExams,
+                              child: Text(app.examStatusText(today: false)),
+                            ),
+                          ),
+                        ),
                       Positioned(
                         right: 12,
                         bottom: 12,
