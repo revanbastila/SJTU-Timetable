@@ -269,6 +269,7 @@ class WeekPage extends StatelessWidget {
                                         ?.label,
                                 ],
                           viewportWidth: constraints.maxWidth,
+                          viewportHeight: constraints.maxHeight,
                           todayWeekday: dynamicDisplay &&
                                   currentWeek == app.selectedWeek
                               ? weekdayInDisplayedWeek(shanghaiNow(), monday)
@@ -390,6 +391,7 @@ class _Timetable extends StatefulWidget {
     required this.dayLabels,
     required this.todayWeekday,
     required this.viewportWidth,
+    required this.viewportHeight,
     required this.colorFor,
     required this.onCourseTap,
   });
@@ -398,7 +400,7 @@ class _Timetable extends StatefulWidget {
   final Map<String, GraduateExam> examsByCourse;
   final List<String?> dayLabels;
   final int? todayWeekday;
-  final double viewportWidth;
+  final double viewportWidth, viewportHeight;
   final Color Function(Course) colorFor;
   final ValueChanged<Course> onCourseTap;
 
@@ -419,13 +421,12 @@ class _TimetableState extends State<_Timetable> {
     super.dispose();
   }
 
-  double get gutter => widget.examWeek ? 0 : 46;
+  static const gutter = 46.0;
   int get firstMinute => courses.fold(periodStarts.first,
       (value, course) => math.min(value, course.startMinutes));
   int get lastMinute => courses.fold(
       periodEnds.last, (value, course) => math.max(value, course.endMinutes));
-  double get minutesToPixels =>
-      periodStarts.length * rowHeight / (lastMinute - firstMinute);
+
   static const headerHeight = 42.0;
   static const rowHeight = 66.0;
 
@@ -438,25 +439,43 @@ class _TimetableState extends State<_Timetable> {
             (count, course) => math.max(count, _laneFor(course).count),
           )
         : 1;
+    final scheme = Theme.of(context).colorScheme;
+    final gridLine = scheme.outlineVariant;
+    if (widget.examWeek) return _fixedExamWeek(scheme, gridLine);
+
     final dayWidth = widget.showWeeks
         ? math.max(baseDayWidth, 56.0 * laneCount)
         : baseDayWidth;
     final gridHeight = periodStarts.length * rowHeight;
-    final scheme = Theme.of(context).colorScheme;
-    // `outlineVariant` is generated from the selected theme in the app theme
-    // factory; keep the grid on the same low-saturation accent in both modes.
-    final gridLine = scheme.outlineVariant;
     final table = SingleChildScrollView(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!widget.examWeek)
-            SizedBox(
-              width: gutter,
-              child: Column(
-                children: [
+          SizedBox(
+            width: gutter,
+            child: Column(
+              children: [
+                Container(
+                  height: headerHeight,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    border: Border(
+                      right: BorderSide(color: gridLine),
+                      bottom: BorderSide(color: gridLine),
+                    ),
+                  ),
+                  child: Text(
+                    '节次',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < periodStarts.length; i++)
                   Container(
-                    height: headerHeight,
+                    height: rowHeight,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerLowest,
@@ -465,55 +484,36 @@ class _TimetableState extends State<_Timetable> {
                         bottom: BorderSide(color: gridLine),
                       ),
                     ),
-                    child: Text(
-                      '节次',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${i + 1}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${clockLabel(periodStarts[i])}\n${clockLabel(periodEnds[i])}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              height: 1.08,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  for (var i = 0; i < periodStarts.length; i++)
-                    Container(
-                      height: rowHeight,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLowest,
-                        border: Border(
-                          right: BorderSide(color: gridLine),
-                          bottom: BorderSide(color: gridLine),
-                        ),
-                      ),
-                      child: MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${i + 1}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${clockLabel(periodStarts[i])}\n${clockLabel(periodEnds[i])}',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 8.5,
-                                height: 1.08,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
+          ),
           Expanded(
             child: SingleChildScrollView(
               controller: _horizontalController,
@@ -532,51 +532,33 @@ class _TimetableState extends State<_Timetable> {
                       height: gridHeight,
                       child: Stack(
                         children: [
-                          if (widget.examWeek)
-                            Row(children: [
-                              for (var day = 0; day < 7; day++)
-                                Container(
-                                  width: dayWidth,
-                                  height: gridHeight,
-                                  decoration: BoxDecoration(
-                                    color: scheme.surfaceContainerLowest,
-                                    border: Border(
-                                        right: BorderSide(color: gridLine)),
-                                  ),
-                                ),
-                            ])
-                          else
-                            Column(
-                              children: [
-                                for (var period = 0;
-                                    period < periodStarts.length;
-                                    period++)
-                                  Row(
-                                    children: [
-                                      for (var day = 0; day < 7; day++)
-                                        Container(
-                                          width: dayWidth,
-                                          height: rowHeight,
-                                          decoration: BoxDecoration(
-                                            color:
-                                                scheme.surfaceContainerLowest,
-                                            border: Border(
-                                              right:
-                                                  BorderSide(color: gridLine),
-                                              bottom:
-                                                  BorderSide(color: gridLine),
-                                            ),
+                          Column(
+                            children: [
+                              for (var period = 0;
+                                  period < periodStarts.length;
+                                  period++)
+                                Row(
+                                  children: [
+                                    for (var day = 0; day < 7; day++)
+                                      Container(
+                                        width: dayWidth,
+                                        height: rowHeight,
+                                        decoration: BoxDecoration(
+                                          color: scheme.surfaceContainerLowest,
+                                          border: Border(
+                                            right: BorderSide(color: gridLine),
+                                            bottom: BorderSide(color: gridLine),
                                           ),
                                         ),
-                                    ],
-                                  ),
-                              ],
-                            ),
+                                      ),
+                                  ],
+                                ),
+                            ],
+                          ),
                           for (final course in courses.where(
                             (course) =>
-                                widget.examWeek ||
-                                (course.firstPeriod > 0 &&
-                                    course.lastPeriod >= course.firstPeriod),
+                                course.firstPeriod > 0 &&
+                                course.lastPeriod >= course.firstPeriod,
                           ))
                             _positionedCourse(course, dayWidth),
                         ],
@@ -646,6 +628,42 @@ class _TimetableState extends State<_Timetable> {
     );
   }
 
+  Widget _fixedExamWeek(ColorScheme scheme, Color gridLine) {
+    final dayWidth = viewportWidth / 7;
+    // Reserve the same bottom area as the floating mode switch.
+    final gridHeight = math.max(0.0, widget.viewportHeight - headerHeight - 64);
+    final pixelsPerMinute = gridHeight / (lastMinute - firstMinute);
+    return Column(
+      key: const Key('fixed-exam-week'),
+      children: [
+        Row(children: [
+          for (var day = 1; day <= 7; day++)
+            _dayHeader(day, dayWidth, scheme, gridLine),
+        ]),
+        SizedBox(
+          key: const Key('exam-week-grid'),
+          height: gridHeight,
+          child: Stack(children: [
+            Row(children: [
+              for (var day = 1; day <= 7; day++)
+                Container(
+                  width: dayWidth,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    border: Border(right: BorderSide(color: gridLine)),
+                  ),
+                ),
+            ]),
+            if (gridHeight > 0)
+              for (final course in courses)
+                _positionedCourse(course, dayWidth,
+                    pixelsPerMinute: pixelsPerMinute),
+          ]),
+        ),
+      ],
+    );
+  }
+
   Widget _dayHeader(
     int day,
     double dayWidth,
@@ -698,17 +716,18 @@ class _TimetableState extends State<_Timetable> {
     );
   }
 
-  Widget _positionedCourse(Course course, double dayWidth) {
+  Widget _positionedCourse(Course course, double dayWidth,
+      {double? pixelsPerMinute}) {
     final lane = widget.examWeek ? _examLane(course) : _laneFor(course);
     final laneWidth = dayWidth / lane.count;
     return Positioned(
       left: (course.weekday - 1) * dayWidth + lane.index * laneWidth + 2,
       top: widget.examWeek
-          ? (course.startMinutes - firstMinute) * minutesToPixels
+          ? (course.startMinutes - firstMinute) * pixelsPerMinute!
           : (course.firstPeriod - 1) * rowHeight + 2,
       width: math.max(1, laneWidth - 4),
       height: widget.examWeek
-          ? (course.endMinutes - course.startMinutes) * minutesToPixels
+          ? (course.endMinutes - course.startMinutes) * pixelsPerMinute!
           : (course.lastPeriod - course.firstPeriod + 1) * rowHeight - 4,
       child: Material(
         key: ValueKey('week-course-block-${course.id}'),
@@ -716,7 +735,35 @@ class _TimetableState extends State<_Timetable> {
         borderRadius: BorderRadius.circular(7),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => onCourseTap(course),
+          onTap: () {
+            final exam = widget.examsByCourse['${course.weekday}:${course.id}'];
+            if (!widget.examWeek || exam == null) {
+              onCourseTap(course);
+              return;
+            }
+            showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: Text(exam.name),
+                content: Text([exam.venue, exam.time]
+                    .where((text) => text.isNotEmpty)
+                    .join('\n\n')),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop();
+                      onCourseTap(course);
+                    },
+                    child: const Text('课程详情'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('关闭'),
+                  ),
+                ],
+              ),
+            );
+          },
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.15,
             child: LayoutBuilder(
@@ -728,12 +775,14 @@ class _TimetableState extends State<_Timetable> {
                   height: 1.08,
                   fontWeight: FontWeight.w800,
                 );
-                final nameLines = _textLineCount(
-                  context,
-                  course.name,
-                  nameStyle,
-                  constraints.maxWidth - 11,
-                );
+                final nameLines = widget.examWeek
+                    ? 1
+                    : _textLineCount(
+                        context,
+                        course.name,
+                        nameStyle,
+                        constraints.maxWidth - 11,
+                      );
                 final blankLines = (4 - nameLines).clamp(0, 3);
                 final titleLineHeight =
                     (nameStyle.fontSize ?? 10.5) * (nameStyle.height ?? 1);
@@ -833,6 +882,19 @@ class _TimetableState extends State<_Timetable> {
                     ],
                   ],
                 );
+                if (widget.examWeek) {
+                  return Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        width: math.max(1, constraints.maxWidth - 6),
+                        child: content,
+                      ),
+                    ),
+                  );
+                }
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(6, 5, 5, 3),
                   child: widget.showWeeks || exam != null

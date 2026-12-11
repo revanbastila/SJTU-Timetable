@@ -400,7 +400,6 @@ class _TodayList extends StatelessWidget {
             for (final course in courses)
               CourseTile(
                 course: course,
-                exam: course.id.startsWith('exam:'),
                 nameSuffix: course.id.startsWith('exam:') ? '（考试）' : '',
                 highlight: course.id == featured?.id,
                 onTap: () => _openCourse(context, course),
@@ -687,32 +686,16 @@ class _NextClassState extends State<_NextClass> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (widget.exam)
-                      Text(
-                        '\n\n' +
-                            [
-                              if (widget.course.location.isNotEmpty)
-                                widget.course.location,
-                              widget.course.time,
-                            ].join('\n\n\n'),
-                        style: TextStyle(
-                          color: foreground.withValues(alpha: .88),
-                          fontSize: 12,
-                          height: 1.25,
-                        ),
-                      )
-                    else ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        '${widget.course.time}  ${widget.course.location}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: foreground.withValues(alpha: .88),
-                          fontSize: 12,
-                        ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${widget.course.time}  ${widget.course.location}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: foreground.withValues(alpha: .88),
+                        fontSize: 12,
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),

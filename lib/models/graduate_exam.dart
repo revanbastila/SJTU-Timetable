@@ -142,12 +142,19 @@ String formatExamLocation(String location) {
       .replaceFirst(RegExp(r'\s*[-－–—]\s*20\d{2}(?:0[1-9]|1[0-2])$'), '');
   const buildings = {
     'XSY': '新上院',
+    'JYL': '教一楼',
+    'CRQL': '陈瑞球楼',
+    'GCG': '工程馆',
+    'XQJXL': '西区教学楼',
     'DSY': '东上院',
     'DZY': '东中院',
     'DXY': '东下院',
   };
   return withoutSuffix.replaceAllMapped(
-    RegExp(r'(^|[^a-zA-Z0-9])(XSY|DSY|DZY|DXY)(?![a-zA-Z](?!\d))',
+    RegExp(
+        r'(^|[^a-zA-Z0-9])'
+        '(${buildings.keys.join('|')})'
+        r'(?![a-zA-Z](?!\d))',
         caseSensitive: false),
     (match) => '${match[1]}${buildings[match[2]!.toUpperCase()]}',
   );

@@ -105,12 +105,18 @@ void main() {
     expect(exam.venue, '新上院-N100 · 座位 12');
     expect(exam.asCourse([]).location, exam.venue);
     expect(formatExamLocation('徐汇校区 xsyN100－202609'), '徐汇校区 新上院N100');
+    expect(formatExamLocation('JYL-300-202609'), '教一楼-300');
+    expect(formatExamLocation('DSY101-202609'), '东上院101');
     expect(formatExamLocation('东中院1-106'), '东中院1-106');
     expect(formatExamLocation('新上院 N100-202613'), '新上院 N100-202613');
   });
 
   testWidgets('exam weeks use minute-proportional blocks across themes',
       (tester) async {
+    tester.view.physicalSize = const Size(375, 680);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final ordinary = meeting('regular', [16, 17], first: 1, last: 2);
     final app = AppController(QuietNotifications(),
         database: MemoryDatabase(), calendarClock: () => DateTime(2027, 1, 5))
@@ -148,15 +154,27 @@ void main() {
       expect(find.text('节次'), findsNothing);
       expect(find.byKey(const ValueKey('week-header-day-1')), findsOneWidget);
       expect(find.text('东上院 101'), findsOneWidget);
-      final venue = find.text('东上院 101');
-      final time = find.text('09:15–10:15');
-      final venueStyle = tester.widget<Text>(venue).style!;
-      expect(tester.getTopLeft(time).dy - tester.getBottomLeft(venue).dy,
-          closeTo(2 * venueStyle.fontSize! * venueStyle.height!, .01));
+      expect(find.text('09:15–10:15'), findsOneWidget);
+      expect(find.byType(Scrollable), findsNothing);
+      final monday =
+          tester.getRect(find.byKey(const ValueKey('week-header-day-1')));
+      final sunday =
+          tester.getRect(find.byKey(const ValueKey('week-header-day-7')));
+      expect(sunday.center.dx - monday.center.dx, closeTo(375 * 6 / 7, .01));
       final first = tester.getRect(block(exam));
       final second = tester.getRect(block(longer));
       expect(second.top - first.top, closeTo(first.height * 2, .01));
       expect(second.height, closeTo(first.height * 2, .01));
+      expect(
+          second.bottom,
+          lessThan(tester
+              .getBottomLeft(find.byKey(const Key('exam-week-grid')))
+              .dy));
+      await tester.tap(block(exam));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('关闭'));
+      await tester.pumpAndSettle();
       expect(tester.widget<Material>(block(exam)).color,
           Color(app.courseColorValue(ordinary)));
       expect(tester.takeException(), isNull);

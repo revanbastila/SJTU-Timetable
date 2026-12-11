@@ -8,12 +8,11 @@ class CourseTile extends StatelessWidget {
       {super.key,
       required this.course,
       this.highlight = false,
-      this.exam = false,
       this.nameSuffix = '',
       this.onTap});
 
   final Course course;
-  final bool highlight, exam;
+  final bool highlight;
   final String nameSuffix;
   final VoidCallback? onTap;
 
@@ -54,30 +53,28 @@ class CourseTile extends StatelessWidget {
                       color: highlight ? highlightBorder : normalBorder)),
               child:
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (!exam)
-                  SizedBox(
-                      width: 58,
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(clockLabel(course.startMinutes),
-                                style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: highlight
-                                        ? scheme.primary
-                                        : (dark ? scheme.onSurface : header))),
-                            const SizedBox(height: 4),
-                            Text(clockLabel(course.endMinutes),
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    color: dark
-                                        ? scheme.onSurfaceVariant
-                                        : Color.alphaBlend(
-                                            scheme.primary
-                                                .withValues(alpha: .67),
-                                            Colors.white))),
-                          ])),
+                SizedBox(
+                    width: 58,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(clockLabel(course.startMinutes),
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: highlight
+                                      ? scheme.primary
+                                      : (dark ? scheme.onSurface : header))),
+                          const SizedBox(height: 4),
+                          Text(clockLabel(course.endMinutes),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: dark
+                                      ? scheme.onSurfaceVariant
+                                      : Color.alphaBlend(
+                                          scheme.primary.withValues(alpha: .67),
+                                          Colors.white))),
+                        ])),
                 Container(
                     width: 7,
                     height: 7,
@@ -93,33 +90,19 @@ class CourseTile extends StatelessWidget {
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: scheme.onSurface)),
-                      if (exam) ...[
-                        Text(
-                          '\n\n' +
-                              [
-                                if (course.location.isNotEmpty) course.location,
-                                course.time,
-                              ].join('\n\n\n'),
-                          style: TextStyle(
-                              fontSize: 12,
-                              height: 1.25,
-                              color: scheme.onSurfaceVariant),
-                        ),
-                      ] else ...[
-                        const SizedBox(height: 9),
-                        Wrap(spacing: 13, runSpacing: 5, children: [
-                          if (course.location.isNotEmpty)
-                            _Meta(
-                                icon: Icons.location_on_outlined,
-                                text: course.location,
-                                color: scheme.primary),
-                          if (course.teacher.isNotEmpty)
-                            _Meta(
-                                icon: Icons.person_outline,
-                                text: course.teacher,
-                                color: scheme.primary),
-                        ]),
-                      ],
+                      const SizedBox(height: 9),
+                      Wrap(spacing: 13, runSpacing: 5, children: [
+                        if (course.location.isNotEmpty)
+                          _Meta(
+                              icon: Icons.location_on_outlined,
+                              text: course.location,
+                              color: scheme.primary),
+                        if (course.teacher.isNotEmpty)
+                          _Meta(
+                              icon: Icons.person_outline,
+                              text: course.teacher,
+                              color: scheme.primary),
+                      ]),
                     ])),
               ]),
             )));

@@ -37,6 +37,8 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
     });
   }
 
+  bool _hasChinese(String value) => RegExp(r'[㐀-鿿]').hasMatch(value);
+
   void _receive(JavaScriptMessage message) {
     final reply = _reply;
     if (reply == null || reply.isCompleted || message.message.length > 400000) {
@@ -262,13 +264,29 @@ class _GraduateExamSyncAgentState extends State<GraduateExamSyncAgent> {
             // shown in that cell agrees. Never pick among multiple exams.
             if (candidates.length == 1) {
               final item = candidates.values.single;
+              final shownLocation = row['location'];
               exam = GraduateExam.parse({
                 ...item.toJson(),
                 'date': '${row['date'] ?? ''} ${item.toJson()['date']}',
-                if (row['location'] is String &&
-                    (row['location'] as String).isNotEmpty)
-                  'location': row['location'],
+                if (shownLocation is String &&
+                    shownLocation.isNotEmpty &&
+                    (_hasChinese(shownLocation) || !_hasChinese(item.location)))
+                  'location': shownLocation,
               });
+            }
+          }
+          if (exam != null && !_hasChinese(exam.location)) {
+            final original = exam;
+            final named = captured.where((item) =>
+                item.name == original.name &&
+                item.date == original.date &&
+                item.start == original.start &&
+                item.end == original.end &&
+                _hasChinese(item.location));
+            final names = named.map((item) => item.location).toSet();
+            if (names.length == 1) {
+              exam = GraduateExam.parse(
+                  {...original.toJson(), 'location': names.single});
             }
           }
           if (exam == null) {

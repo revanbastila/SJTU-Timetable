@@ -29,8 +29,21 @@ const graduateExamCaptureScript = r'''
     const start = pick('考试开始时间','kskssj','kssjs','kssjstart','starttime');
     const end = pick('考试结束时间','ksjssj','jssjs','kssjend','endtime');
     if (!name || !(date || time || (start && end))) return null;
+    const locationKeys = ['考试地点','考场','ksdddisplay','ksddmc','ksddname',
+      'examlocationname','ksdd','kcmcdd','examlocation','jasmc','cdmc'];
+    const locationLabels = locationKeys.flatMap(key => {
+      const value = fields[key];
+      if (typeof value === 'string') return [value.trim()];
+      if (value && typeof value === 'object') {
+        return [value.display, value.displayValue, value.label, value.name, value.text]
+          .filter(label => typeof label === 'string').map(label => label.trim());
+      }
+      return [];
+    }).filter(Boolean);
+    const location = (locationLabels.find(label => /[\u3400-\u9fff]/.test(label)) ||
+      locationLabels[0] || '').slice(0,256);
     return {name, date, time, start, end, code:pick('课程代码','kch','kcdm','coursecode'),
-      location:pick('考试地点','考场','ksdddisplay','ksddmc','ksddname','examlocationname','ksdd','kcmcdd','examlocation'),
+      location,
       seat:pick('座位号','zwh','seat')};
   };
   const keep = (raw, data) => {
@@ -142,20 +155,24 @@ const graduateExamProbe = r'''
     for (const row of rows) {
       const cells = rowCells(row);
       if (cells.length !== width || !visible(row)) continue;
-      const at = (i, dateColumn = false) => {
+      const at = (i, kind = '') => {
         const cell = cells[i];
         if (!cell) return '';
         const inner = (cell.innerText || cell.textContent || '').trim();
         const full = [cell, ...cell.querySelectorAll('[title],[data-value],[aria-label],time,[data-original-title]')]
           .flatMap(node => ['datetime','data-value','title','data-original-title','aria-label']
             .map(key => node.getAttribute(key)?.trim())).filter(Boolean);
+        if (kind === 'location') {
+          const readable = [inner,...full].find(text => /[\u3400-\u9fff]/.test(text));
+          return (readable || inner || full[0] || '').slice(0,256);
+        }
         // Some table cells render only the date and show the full interval
         // in a tooltip, or split the interval into separate child elements.
         const clockCount = text => (text.match(/\d{1,2}[:：]\d{2}/g) || []).length;
         const complete = [inner,...full].find(text => clockCount(text) >= 2);
         if (complete) {
           const hasDate = text => /20\d{2}[-./年]?\d{1,2}[-./月]?\d{1,2}/.test(text);
-          if (dateColumn && !hasDate(complete) && hasDate(inner))
+          if (kind === 'date' && !hasDate(complete) && hasDate(inner))
             return (inner + ' ' + complete).slice(0,256);
           return complete.slice(0,256);
         }
@@ -163,9 +180,9 @@ const graduateExamProbe = r'''
           .slice(0,256);
       };
       if (!at(h.name)) continue;
-      results.push({name:at(h.name),code:at(h.code),date:at(h.date,true),
+      results.push({name:at(h.name),code:at(h.code),date:at(h.date,'date'),
         time:at(h.time),start:at(h.start),end:at(h.end),
-        location:[at(h.campus),at(h.location)].filter(Boolean).join(' '),seat:at(h.seat)});
+        location:[at(h.campus),at(h.location,'location')].filter(Boolean).join(' '),seat:at(h.seat)});
       if (results.length >= 300) return;
     }
   };
