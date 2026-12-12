@@ -47,12 +47,12 @@ extension AppThemeChoiceStyle on AppThemeChoice {
       };
 
   Color get primary => switch (this) {
-        AppThemeChoice.sjtuBlue => const Color(0xFF315F86),
-        AppThemeChoice.mistTeal => const Color(0xFF39736E),
-        AppThemeChoice.sage => const Color(0xFF66775A),
-        AppThemeChoice.mutedViolet => const Color(0xFF6D6382),
-        AppThemeChoice.slateRose => const Color(0xFF865F69),
-        AppThemeChoice.sjtuRed => const Color(0xFFA22D3F),
+        AppThemeChoice.sjtuBlue => const Color(0xFF174F80),
+        AppThemeChoice.mistTeal => const Color(0xFF086860),
+        AppThemeChoice.sage => const Color(0xFF49663C),
+        AppThemeChoice.mutedViolet => const Color(0xFF625092),
+        AppThemeChoice.slateRose => const Color(0xFF863F5D),
+        AppThemeChoice.sjtuRed => const Color(0xFFA31D37),
       };
 
   Color get header => switch (this) {
@@ -67,118 +67,55 @@ extension AppThemeChoiceStyle on AppThemeChoice {
   Color get soft =>
       Color.alphaBlend(primary.withValues(alpha: .13), Colors.white);
 
-  Color _deepThemeTone(double lightness) {
-    final hsl = HSLColor.fromColor(primary);
-    return hsl
-        .withSaturation((hsl.saturation * .45).clamp(.07, .24).toDouble())
-        .withLightness(lightness)
-        .toColor();
-  }
-
-  /// The dark counterpart of the pale theme tile used in light mode.
-  Color primaryContainerFor(Brightness brightness) {
-    if (brightness == Brightness.light) {
-      return Color.alphaBlend(primary.withValues(alpha: .105), Colors.white);
-    }
-    return _deepThemeTone(.155);
-  }
-
-  Color _surfaceTint(Brightness brightness) {
-    final hsl = HSLColor.fromColor(primary);
-    return hsl
-        .withSaturation((hsl.saturation * .24).clamp(.035, .12).toDouble())
-        .withLightness(brightness == Brightness.dark ? .72 : .52)
-        .toColor();
-  }
-
-  /// A near-neutral page canvas with a barely visible reflection of the
-  /// selected theme. In light mode it intentionally matches the icon tile
-  /// surface (`primaryContainer`) used throughout the app.
-  Color pageBackgroundFor(Brightness brightness) {
-    if (brightness == Brightness.light) {
-      return primaryContainerFor(brightness);
-    }
-    return _deepThemeTone(.085);
-  }
-
-  Color surfaceFor(Brightness brightness) {
-    if (brightness == Brightness.light) return Colors.white;
-    return Color.alphaBlend(
-      _surfaceTint(brightness).withValues(alpha: .06),
-      const Color(0xFF23272D),
-    );
-  }
-
-  Color surfaceLowFor(Brightness brightness) {
-    if (brightness == Brightness.light) {
-      return Color.alphaBlend(
-        _surfaceTint(brightness).withValues(alpha: .035),
-        const Color(0xFFF9FAFC),
-      );
-    }
-    return Color.alphaBlend(
-      _surfaceTint(brightness).withValues(alpha: .045),
-      const Color(0xFF191D22),
-    );
-  }
-
-  Color surfaceHighFor(Brightness brightness) {
-    if (brightness == Brightness.light) {
-      return Color.alphaBlend(
-        _surfaceTint(brightness).withValues(alpha: .035),
-        const Color(0xFFF4F7FA),
-      );
-    }
-    return Color.alphaBlend(
-      _surfaceTint(brightness).withValues(alpha: .065),
-      const Color(0xFF292E35),
-    );
-  }
-
-  /// Theme-derived illuminated surface used for prominent dark-mode headers
-  /// and tab strips. The subdued saturation keeps it readable without looking
-  /// like a large block of vivid color.
-  Color brightThemeFor(Brightness brightness) {
-    if (brightness == Brightness.light) return primary;
-    return _deepThemeTone(.235);
-  }
-
-  /// Shared neutral-gray chrome for the schedule tabs and bottom navigation.
-  /// Light mode deliberately preserves its existing surface color.
-  Color scheduleChromeFor(Brightness brightness) {
-    if (brightness == Brightness.light) return surfaceFor(brightness);
-    return surfaceFor(brightness);
-  }
-
-  /// Background behind the schedule page's actual content. It matches the
-  /// ordinary timetable cell color in light mode and deep theme color C in
-  /// dark mode.
-  Color scheduleContentFor(Brightness brightness) {
-    return pageBackgroundFor(brightness);
-  }
-
-  Color gridLineFor(Brightness brightness) {
-    final dark = brightness == Brightness.dark;
-    final base = dark ? const Color(0xFF292D33) : const Color(0xFFE9EDF1);
-    final hsl = HSLColor.fromColor(primary);
-    final gridTint = hsl
-        .withSaturation((hsl.saturation * .32).clamp(.04, .16).toDouble())
-        .withLightness(dark ? .62 : .72)
-        .toColor();
-    return Color.alphaBlend(
-      gridTint.withValues(alpha: dark ? .34 : .24),
-      base,
-    );
-  }
-
+  // Keep the page neutral. Only the masthead, active controls and
+  // course markers carry the full hue of the selected theme.
   Color primaryFor(Brightness brightness) {
     if (brightness == Brightness.light) return primary;
-    final hsl = HSLColor.fromColor(primary);
-    return hsl
-        .withSaturation((hsl.saturation * .78).clamp(.18, .62))
-        .withLightness(.70)
-        .toColor();
+    return switch (this) {
+      AppThemeChoice.sjtuBlue => const Color(0xFF93C9FA),
+      AppThemeChoice.sjtuRed => const Color(0xFFFFA4AC),
+      AppThemeChoice.mistTeal => const Color(0xFF80D6C6),
+      AppThemeChoice.sage => const Color(0xFFB4D69B),
+      AppThemeChoice.mutedViolet => const Color(0xFFC3B6FA),
+      AppThemeChoice.slateRose => const Color(0xFFEFAFC6),
+    };
   }
+
+  Color _wash(Color base, double amount) => Color.lerp(base, primary, amount)!;
+
+  Color primaryContainerFor(Brightness brightness) =>
+      brightness == Brightness.light
+          ? _wash(Colors.white, .105)
+          : Color.lerp(const Color(0xFF171D24), primaryFor(brightness), .13)!;
+
+  Color pageBackgroundFor(Brightness brightness) =>
+      brightness == Brightness.light
+          ? _wash(Colors.white, .036)
+          : const Color(0xFF101419);
+
+  Color surfaceFor(Brightness brightness) =>
+      brightness == Brightness.light ? Colors.white : const Color(0xFF1B2128);
+
+  Color surfaceLowFor(Brightness brightness) => brightness == Brightness.light
+      ? _wash(Colors.white, .018)
+      : const Color(0xFF151A20);
+
+  Color surfaceHighFor(Brightness brightness) => brightness == Brightness.light
+      ? _wash(Colors.white, .072)
+      : const Color(0xFF252D36);
+
+  Color brightThemeFor(Brightness brightness) => brightness == Brightness.light
+      ? primary
+      : Color.lerp(const Color(0xFF121922), primaryFor(brightness), .185)!;
+
+  Color scheduleChromeFor(Brightness brightness) => surfaceFor(brightness);
+
+  Color scheduleContentFor(Brightness brightness) =>
+      pageBackgroundFor(brightness);
+
+  Color gridLineFor(Brightness brightness) => brightness == Brightness.light
+      ? _wash(const Color(0xFFE6EAEE), .045)
+      : Color.lerp(const Color(0xFF2C333A), primaryFor(brightness), .045)!;
 
   Color headerFor(Brightness brightness) =>
       brightness == Brightness.light ? header : primaryFor(brightness);
@@ -188,4 +125,19 @@ extension AppThemeChoiceStyle on AppThemeChoice {
         (item) => item.storageKey == value,
         orElse: () => AppThemeChoice.sjtuBlue,
       );
+}
+
+// The stored swatch stays intact for the picker and course identity.
+({Color paper, Color ink, Color edge}) coursePrint(
+    Color swatch, Brightness mode) {
+  final dark = mode == Brightness.dark;
+  final source = swatch.withValues(alpha: 1);
+  return (
+    paper: Color.lerp(dark ? const Color(0xFF1A2028) : Colors.white, source,
+        dark ? .27 : .15)!,
+    ink: Color.lerp(dark ? Colors.white : const Color(0xFF101721), source,
+        dark ? .13 : .22)!,
+    edge: Color.lerp(
+        source, dark ? Colors.white : Colors.black, dark ? .36 : .10)!,
+  );
 }

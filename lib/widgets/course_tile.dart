@@ -39,48 +39,57 @@ class CourseTile extends StatelessWidget {
         // The child's bottom margin is outside its rounded decoration. Keep
         // that spacing transparent instead of painting the Material surface.
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             child: Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
                   color: surface,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                       color: highlight ? highlightBorder : normalBorder)),
               child:
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(
-                    width: 58,
+                    width: 60,
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(clockLabel(course.startMinutes),
                               style: TextStyle(
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                  fontWeight: FontWeight.w700,
                                   color: highlight
                                       ? scheme.primary
                                       : (dark ? scheme.onSurface : header))),
                           const SizedBox(height: 4),
                           Text(clockLabel(course.endMinutes),
                               style: TextStyle(
-                                  fontSize: 11,
-                                  color: dark
-                                      ? scheme.onSurfaceVariant
-                                      : Color.alphaBlend(
-                                          scheme.primary.withValues(alpha: .67),
-                                          Colors.white))),
+                                  fontSize: 12,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                  color: scheme.onSurfaceVariant)),
                         ])),
-                Container(
-                    width: 7,
-                    height: 7,
-                    margin: const EdgeInsets.only(top: 6, right: 13),
-                    decoration:
-                        BoxDecoration(color: accent, shape: BoxShape.circle)),
+                Padding(
+                    padding: const EdgeInsets.only(top: 6, right: 13),
+                    child: Column(children: [
+                      Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                              color: accent, shape: BoxShape.circle)),
+                      Container(
+                          width: 1,
+                          height: 30,
+                          color: accent.withValues(alpha: .48)),
+                    ])),
                 Expanded(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,6 +133,7 @@ class _Meta extends StatelessWidget {
       Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 15, color: color),
         const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 12, color: color))
+        Flexible(
+            child: Text(text, style: TextStyle(fontSize: 12, color: color)))
       ]);
 }

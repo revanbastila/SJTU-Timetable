@@ -575,7 +575,7 @@ class SettingsPageState extends State<SettingsPage> {
               Center(
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFB42330),
+                    foregroundColor: Theme.of(context).colorScheme.error,
                     textStyle: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -607,10 +607,9 @@ class SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 4),
                     Text(
                       '你们给我搞的这个课表啊，Excited！',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: const Color(0xFF8C9CAD)),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -643,8 +642,7 @@ class _SettingCard extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
           // Keep the current left alignment while letting trailing controls
@@ -713,7 +711,7 @@ class _SettingIcon extends StatelessWidget {
         height: 38,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(9),
         ),
         child:
             Icon(icon, color: Theme.of(context).colorScheme.primary, size: 21),

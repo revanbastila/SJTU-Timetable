@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../models/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -677,7 +678,9 @@ class _TimetableState extends State<_Timetable> {
       width: dayWidth,
       height: headerHeight,
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
+        color: widget.todayWeekday == day
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerLowest,
         border: Border(
           right: BorderSide(color: gridLine),
           bottom: BorderSide(color: gridLine),
@@ -718,6 +721,7 @@ class _TimetableState extends State<_Timetable> {
 
   Widget _positionedCourse(Course course, double dayWidth,
       {double? pixelsPerMinute}) {
+    final print = coursePrint(colorFor(course), Theme.of(context).brightness);
     final lane = widget.examWeek ? _examLane(course) : _laneFor(course);
     final laneWidth = dayWidth / lane.count;
     return Positioned(
@@ -731,8 +735,8 @@ class _TimetableState extends State<_Timetable> {
           : (course.lastPeriod - course.firstPeriod + 1) * rowHeight - 4,
       child: Material(
         key: ValueKey('week-course-block-${course.id}'),
-        color: colorFor(course),
-        borderRadius: BorderRadius.circular(7),
+        color: print.paper,
+        borderRadius: BorderRadius.circular(5),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
@@ -764,144 +768,148 @@ class _TimetableState extends State<_Timetable> {
               ),
             );
           },
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.15,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxHeight < rowHeight * 1.35;
-                final nameStyle = TextStyle(
-                  color: Colors.white,
-                  fontSize: compact ? 9.6 : 10.5,
-                  height: 1.08,
-                  fontWeight: FontWeight.w800,
-                );
-                final nameLines = widget.examWeek
-                    ? 1
-                    : _textLineCount(
-                        context,
-                        course.name,
-                        nameStyle,
-                        constraints.maxWidth - 11,
-                      );
-                final blankLines = (4 - nameLines).clamp(0, 3);
-                final titleLineHeight =
-                    (nameStyle.fontSize ?? 10.5) * (nameStyle.height ?? 1);
-                final exam =
-                    widget.examsByCourse['${course.weekday}:${course.id}'];
-                final location = _locationLines(course.location);
-                final examStyle = TextStyle(
-                  color: Colors.white,
-                  fontSize: compact ? 8.2 : 9,
-                  height: 1.1,
-                );
-                final examGap = MediaQuery.textScalerOf(context)
-                        .scale(examStyle.fontSize!) *
-                    examStyle.height! *
-                    2;
-                final content = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      course.name,
-                      key: ValueKey('course-name-${course.id}'),
-                      softWrap: true,
-                      style: nameStyle,
-                    ),
-                    if (exam != null && !widget.examWeek)
-                      Text('（考试）', softWrap: false, style: nameStyle),
-                    if (!widget.showWeeks && exam == null)
-                      SizedBox(
-                        key: ValueKey('course-title-space-${course.id}'),
-                        height: blankLines * titleLineHeight,
-                      ),
-                    if (exam != null) ...[
-                      if (exam.venue.isNotEmpty) ...[
-                        SizedBox(height: examGap),
-                        Text(exam.venue, style: examStyle),
-                      ],
-                      SizedBox(height: examGap),
-                      Text(exam.time, style: examStyle),
-                    ],
-                    if (exam == null && location.isNotEmpty) ...[
-                      SizedBox(
-                          height: widget.showWeeks
-                              ? MediaQuery.textScalerOf(context)
-                                      .scale(compact ? 8.2 : 9) *
-                                  1.1
-                              : compact
-                                  ? 2
-                                  : 4),
-                      Text(
-                        location,
-                        softWrap: true,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: compact ? 8.2 : 9,
-                          height: 1.1,
-                        ),
-                      ),
-                    ],
-                    if (exam == null && course.teacher.isNotEmpty) ...[
-                      SizedBox(
-                          height: widget.showWeeks
-                              ? MediaQuery.textScalerOf(context)
-                                      .scale(compact ? 8.2 : 9) *
-                                  1.1
-                              : course.location.isNotEmpty
-                                  ? MediaQuery.textScalerOf(context)
-                                          .scale(compact ? 8.2 : 9) *
-                                      1.1 *
-                                      2
-                                  : compact
-                                      ? 2
-                                      : 4),
-                      Text(
-                        _teacherLines(course.teacher),
-                        softWrap: true,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: compact ? 8.2 : 9,
-                          height: 1.1,
-                        ),
-                      ),
-                    ],
-                    if (widget.showWeeks) ...[
-                      SizedBox(
-                          height: MediaQuery.textScalerOf(context)
-                                  .scale(compact ? 8.2 : 9) *
-                              1.1),
-                      Text(
-                        semesterCourseWeeks(course),
-                        key: ValueKey('course-weeks-${course.id}'),
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: compact ? 8.2 : 9,
-                          height: 1.1,
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-                if (widget.examWeek) {
-                  return Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.topLeft,
-                      child: SizedBox(
-                        width: math.max(1, constraints.maxWidth - 6),
-                        child: content,
-                      ),
-                    ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: print.edge, width: 2))),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.15,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxHeight < rowHeight * 1.35;
+                  final nameStyle = TextStyle(
+                    color: print.ink,
+                    fontSize: compact ? 9.6 : 10.5,
+                    height: 1.08,
+                    fontWeight: FontWeight.w800,
                   );
-                }
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 5, 5, 3),
-                  child: widget.showWeeks || exam != null
-                      ? SingleChildScrollView(child: content)
-                      : content,
-                );
-              },
+                  final nameLines = widget.examWeek
+                      ? 1
+                      : _textLineCount(
+                          context,
+                          course.name,
+                          nameStyle,
+                          constraints.maxWidth - 11,
+                        );
+                  final blankLines = (4 - nameLines).clamp(0, 3);
+                  final titleLineHeight =
+                      (nameStyle.fontSize ?? 10.5) * (nameStyle.height ?? 1);
+                  final exam =
+                      widget.examsByCourse['${course.weekday}:${course.id}'];
+                  final location = _locationLines(course.location);
+                  final examStyle = TextStyle(
+                    color: print.ink,
+                    fontSize: compact ? 8.2 : 9,
+                    height: 1.1,
+                  );
+                  final examGap = MediaQuery.textScalerOf(context)
+                          .scale(examStyle.fontSize!) *
+                      examStyle.height! *
+                      2;
+                  final content = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        course.name,
+                        key: ValueKey('course-name-${course.id}'),
+                        softWrap: true,
+                        style: nameStyle,
+                      ),
+                      if (exam != null && !widget.examWeek)
+                        Text('（考试）', softWrap: false, style: nameStyle),
+                      if (!widget.showWeeks && exam == null)
+                        SizedBox(
+                          key: ValueKey('course-title-space-${course.id}'),
+                          height: blankLines * titleLineHeight,
+                        ),
+                      if (exam != null) ...[
+                        if (exam.venue.isNotEmpty) ...[
+                          SizedBox(height: examGap),
+                          Text(exam.venue, style: examStyle),
+                        ],
+                        SizedBox(height: examGap),
+                        Text(exam.time, style: examStyle),
+                      ],
+                      if (exam == null && location.isNotEmpty) ...[
+                        SizedBox(
+                            height: widget.showWeeks
+                                ? MediaQuery.textScalerOf(context)
+                                        .scale(compact ? 8.2 : 9) *
+                                    1.1
+                                : compact
+                                    ? 2
+                                    : 4),
+                        Text(
+                          location,
+                          softWrap: true,
+                          style: TextStyle(
+                            color: print.ink,
+                            fontSize: compact ? 8.2 : 9,
+                            height: 1.1,
+                          ),
+                        ),
+                      ],
+                      if (exam == null && course.teacher.isNotEmpty) ...[
+                        SizedBox(
+                            height: widget.showWeeks
+                                ? MediaQuery.textScalerOf(context)
+                                        .scale(compact ? 8.2 : 9) *
+                                    1.1
+                                : course.location.isNotEmpty
+                                    ? MediaQuery.textScalerOf(context)
+                                            .scale(compact ? 8.2 : 9) *
+                                        1.1 *
+                                        2
+                                    : compact
+                                        ? 2
+                                        : 4),
+                        Text(
+                          _teacherLines(course.teacher),
+                          softWrap: true,
+                          style: TextStyle(
+                            color: print.ink,
+                            fontSize: compact ? 8.2 : 9,
+                            height: 1.1,
+                          ),
+                        ),
+                      ],
+                      if (widget.showWeeks) ...[
+                        SizedBox(
+                            height: MediaQuery.textScalerOf(context)
+                                    .scale(compact ? 8.2 : 9) *
+                                1.1),
+                        Text(
+                          semesterCourseWeeks(course),
+                          key: ValueKey('course-weeks-${course.id}'),
+                          style: TextStyle(
+                            color: print.ink,
+                            fontSize: compact ? 8.2 : 9,
+                            height: 1.1,
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                  if (widget.examWeek) {
+                    return Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topLeft,
+                        child: SizedBox(
+                          width: math.max(1, constraints.maxWidth - 6),
+                          child: content,
+                        ),
+                      ),
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 5, 5, 3),
+                    child: widget.showWeeks || exam != null
+                        ? SingleChildScrollView(child: content)
+                        : content,
+                  );
+                },
+              ),
             ),
           ),
         ),

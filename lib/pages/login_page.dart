@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/campus_gate.dart';
 import '../models/app_theme.dart';
 import '../state/app_controller.dart';
 import 'portal_sync_page.dart';
@@ -83,9 +84,23 @@ class _LoginPageState extends State<LoginPage> {
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(Icons.calendar_month_outlined,
-                                      size: 48, color: accent),
-                                  const SizedBox(height: 24),
+                                  Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Icon(Icons.calendar_month_outlined,
+                                            size: 32, color: accent),
+                                        const Spacer(),
+                                        Flexible(
+                                            flex: 4,
+                                            child: FittedBox(
+                                                child: CustomPaint(
+                                                    size: const Size(200, 80),
+                                                    painter: CampusGate(
+                                                        accent.withValues(
+                                                            alpha: .66))))),
+                                      ]),
+                                  const SizedBox(height: 12),
                                   Text('交大课表',
                                       style: TextStyle(
                                           fontSize: 32,

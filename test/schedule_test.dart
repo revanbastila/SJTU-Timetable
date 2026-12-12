@@ -160,7 +160,7 @@ void main() {
         credentialStore: MemoryCredentialStore(), database: app.database);
     await restored.bootstrap();
     expect(restored.themeChoice, AppThemeChoice.sjtuRed);
-    expect(AppThemeChoice.sjtuBlue.primary, const Color(0xFF315F86));
+    expect(AppThemeChoice.sjtuBlue.primary, const Color(0xFF174F80));
     expect(AppThemeChoice.values.take(2),
         [AppThemeChoice.sjtuBlue, AppThemeChoice.sjtuRed]);
     expect(AppThemeChoice.sjtuBlue.label, '经典蓝');

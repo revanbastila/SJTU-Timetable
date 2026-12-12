@@ -114,7 +114,7 @@ void main() {
       tester
           .widget<ColoredBox>(find.byKey(const Key('home-page-background')))
           .color,
-      AppThemeChoice.sjtuBlue.primaryContainerFor(Brightness.light),
+      AppThemeChoice.sjtuBlue.pageBackgroundFor(Brightness.light),
     );
     final glyph = tester.widget<Image>(
       find.byKey(const Key('home-jiao-glyph')),
@@ -316,6 +316,7 @@ void main() {
           ?.color,
       Colors.white,
     );
+    expect(find.text('正在进行的课程'), findsOneWidget);
     expect(find.text('正在上课'), findsOneWidget);
     final dots = find.byKey(const Key('current-class-dots'));
     expect(tester.widget<Text>(dots).data, '');
@@ -980,7 +981,7 @@ void main() {
     );
     expect(
       signOut.style?.foregroundColor?.resolve({}),
-      const Color(0xFFB42330),
+      Theme.of(tester.element(find.text('退出登录'))).colorScheme.error,
     );
     expect(signOut.style?.textStyle?.resolve({})?.fontSize, 16);
     expect(tester.takeException(), isNull);

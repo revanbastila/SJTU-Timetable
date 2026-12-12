@@ -3,6 +3,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jiaotong_course/models/app_theme.dart';
 
 void main() {
+  test('course text remains legible across custom swatches and modes', () {
+    for (final mode in Brightness.values) {
+      for (final swatch in [
+        Colors.black,
+        Colors.white,
+        Colors.yellow,
+        Colors.blue,
+        Colors.red,
+        Colors.green,
+        Colors.grey
+      ]) {
+        final pair = coursePrint(swatch, mode);
+        final ratio = (pair.ink.computeLuminance() + .05) /
+            (pair.paper.computeLuminance() + .05);
+        expect(mode == Brightness.dark ? ratio : 1 / ratio,
+            greaterThanOrEqualTo(4.5));
+      }
+    }
+  });
+
   test('shared surfaces remain subtle and layered in both modes', () {
     for (final choice in AppThemeChoice.values) {
       final lightBackground = choice.pageBackgroundFor(Brightness.light);
@@ -12,12 +32,10 @@ void main() {
       final darkBrightTheme = choice.brightThemeFor(Brightness.dark);
       final darkScheduleChrome = choice.scheduleChromeFor(Brightness.dark);
       final darkScheduleContent = choice.scheduleContentFor(Brightness.dark);
-      final iconTileBackground = Color.alphaBlend(
-        choice.primary.withValues(alpha: .105),
-        Colors.white,
-      );
-
-      expect(lightBackground, iconTileBackground);
+      expect(
+          lightBackground.computeLuminance(),
+          greaterThan(
+              choice.primaryContainerFor(Brightness.light).computeLuminance()));
       expect(lightBackground.computeLuminance(), greaterThan(.80));
       expect(lightBackground, isNot(Colors.white));
       expect(darkBackground.computeLuminance(), lessThan(.025));
@@ -28,7 +46,7 @@ void main() {
           greaterThan(darkBackground.computeLuminance()));
       expect(
         HSLColor.fromColor(darkIconTile).saturation,
-        lessThanOrEqualTo(.241),
+        lessThanOrEqualTo(.32),
       );
       expect(darkSurface.computeLuminance(),
           greaterThan(darkBackground.computeLuminance()));
@@ -45,12 +63,12 @@ void main() {
       expect(darkBrightTheme.computeLuminance(), lessThan(.08));
       expect(
         HSLColor.fromColor(darkBrightTheme).saturation,
-        lessThanOrEqualTo(.241),
+        lessThanOrEqualTo(.32),
       );
       expect(choice.scheduleChromeFor(Brightness.light), Colors.white);
       expect(
         choice.scheduleContentFor(Brightness.light),
-        choice.primaryContainerFor(Brightness.light),
+        lightBackground,
       );
       expect(choice.surfaceFor(Brightness.light), Colors.white);
       expect(choice.gridLineFor(Brightness.light), isNot(Colors.grey));

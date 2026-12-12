@@ -171,7 +171,7 @@ class _HomeShellState extends State<HomeShell> {
             child: SafeArea(
               top: false,
               child: SizedBox(
-                height: 76,
+                height: 68,
                 child: Row(
                   children: [
                     Expanded(
@@ -237,7 +237,8 @@ class _SideDestination extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final color = selected ? primary : Theme.of(context).colorScheme.onSurface;
+    final color =
+        selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant;
     final Widget iconChild = weekGrid
         ? SizedBox(
             key: ValueKey(selected),
@@ -275,6 +276,14 @@ class _SideDestination extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            height: 3,
+            width: selected ? 24 : 0,
+            margin: const EdgeInsets.only(bottom: 5),
+            decoration: BoxDecoration(
+                color: primary, borderRadius: BorderRadius.circular(2)),
+          ),
           if (onBadgeSwipe != null)
             DraggableUnreadBadge(
               count: count,

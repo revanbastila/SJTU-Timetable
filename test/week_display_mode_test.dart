@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:jiaotong_course/models/app_theme.dart';
 import 'package:jiaotong_course/models/graduate_exam.dart';
 
 import 'package:flutter/material.dart';
@@ -176,7 +177,7 @@ void main() {
       await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();
       expect(tester.widget<Material>(block(exam)).color,
-          Color(app.courseColorValue(ordinary)));
+          coursePrint(Color(app.courseColorValue(ordinary)), brightness).paper);
       expect(tester.takeException(), isNull);
     }
     app.selectWeek(16);

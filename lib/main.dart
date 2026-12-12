@@ -128,8 +128,8 @@ class _JiaotongCourseAppState extends State<JiaotongCourseApp> {
     final surface = choice.surfaceFor(brightness);
     final surfaceLow = choice.surfaceLowFor(brightness);
     final surfaceHigh = choice.surfaceHighFor(brightness);
-    const darkText = Color(0xFFE1E7ED);
-    const darkSubtleText = Color(0xFFB0BBC6);
+    const darkText = Color(0xFFEDF1F5);
+    const darkSubtleText = Color(0xFFB6C2CD);
     final gridLine = choice.gridLineFor(brightness);
     final scheme = dark
         ? ColorScheme.fromSeed(
@@ -150,7 +150,7 @@ class _JiaotongCourseAppState extends State<JiaotongCourseApp> {
               const Color(0xFF30363D),
             ),
             onSurfaceVariant: darkSubtleText,
-            outline: Color.alphaBlend(gridLine.withValues(alpha: .38), surface),
+            outline: const Color(0xFF81919F),
             outlineVariant: gridLine,
             primaryContainer: choice.primaryContainerFor(brightness),
             onPrimaryContainer: const Color(0xFFEAF0F5),
@@ -169,35 +169,57 @@ class _JiaotongCourseAppState extends State<JiaotongCourseApp> {
             surfaceContainerHigh: surfaceHigh,
             surfaceContainerHighest: surfaceHigh,
             outlineVariant: gridLine,
-            outline: gridLine,
+            onSurface: const Color(0xFF162434),
+            onSurfaceVariant: const Color(0xFF536373),
+            outline: const Color(0xFF778593),
             primaryContainer: choice.primaryContainerFor(brightness),
             onPrimaryContainer: const Color(0xFF25313B),
           );
-    final inputOutline = scheme.outline;
+    final inputOutline = scheme.outlineVariant;
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       scaffoldBackgroundColor: background,
       colorScheme: scheme,
+      fontFamilyFallback: const [
+        'MiSans',
+        'HarmonyOS Sans SC',
+        'PingFang SC',
+        'Noto Sans CJK SC'
+      ],
+      dividerTheme: DividerThemeData(color: gridLine, thickness: 1),
+      tabBarTheme: TabBarThemeData(
+        dividerColor: gridLine,
+        labelColor: primary,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        unselectedLabelStyle:
+            const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+        indicatorSize: TabBarIndicatorSize.label,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: surfaceLow,
         foregroundColor: dark ? scheme.onSurface : choice.header,
         elevation: 0,
         centerTitle: false,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        titleTextStyle: TextStyle(
+            color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w700),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: inputOutline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: inputOutline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: primary, width: 1.5),
         ),
         contentPadding:
@@ -222,7 +244,7 @@ class _JiaotongCourseAppState extends State<JiaotongCourseApp> {
           backgroundColor: primary,
           foregroundColor: dark ? scheme.onPrimary : Colors.white,
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),

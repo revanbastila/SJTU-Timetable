@@ -10,6 +10,7 @@ import '../models/teaching_calendar.dart';
 import '../services/message_feed.dart';
 import '../state/app_controller.dart';
 import '../widgets/course_tile.dart';
+import '../widgets/campus_gate.dart';
 import '../widgets/draggable_unread_badge.dart';
 import 'course_detail_page.dart';
 import 'portal_sync_page.dart';
@@ -197,61 +198,74 @@ class _Header extends StatelessWidget {
       color: light
           ? scheme.primary
           : app.themeChoice.brightThemeFor(theme.brightness),
-      padding: const EdgeInsets.fromLTRB(20, 18, 12, 23),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Image.asset(
-                  'assets/jiao_glyph_white.png',
-                  key: const Key('home-jiao-glyph'),
-                  width: 38,
-                  height: 40,
-                  alignment: Alignment.centerLeft,
-                  fit: BoxFit.contain,
-                ),
-              ),
-              IconButton(
-                tooltip: '同步教务与 Canvas',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PortalSyncPage(
-                      username: app.username,
-                      password: '',
-                      app: app,
-                      rememberMe: app.rememberMe,
+      child: Stack(children: [
+        Positioned(
+            right: 0,
+            bottom: 3,
+            child: IgnorePointer(
+                child: CustomPaint(
+                    size: const Size(194, 44),
+                    painter: CampusSkyline(
+                        Colors.white.withValues(alpha: light ? .42 : .34))))),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 12, 50),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Image.asset(
+                        'assets/jiao_glyph_white.png',
+                        key: const Key('home-jiao-glyph'),
+                        width: 38,
+                        height: 40,
+                        alignment: Alignment.centerLeft,
+                        fit: BoxFit.contain,
+                      ),
                     ),
+                    IconButton(
+                      tooltip: '同步教务与 Canvas',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => PortalSyncPage(
+                            username: app.username,
+                            password: '',
+                            app: app,
+                            rememberMe: app.rememberMe,
+                          ),
+                        ),
+                      ),
+                      color: Colors.white,
+                      icon: const Icon(Icons.sync_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${today.month}月${today.day}日  星期$weekday  ·  $weekLabel',
+                  key: const Key('home-date-line'),
+                  style: TextStyle(
+                    color: light
+                        ? scheme.primaryContainer
+                        : scheme.onSurfaceVariant,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                color: Colors.white,
-                icon: const Icon(Icons.sync_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '${today.month}月${today.day}日  星期$weekday  ·  $weekLabel',
-            key: const Key('home-date-line'),
-            style: TextStyle(
-              color: light ? scheme.primaryContainer : scheme.onSurfaceVariant,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            app.username.isEmpty ? '今天的课程安排' : '${app.username}，今天的课程安排',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.4,
-            ),
-          ),
-        ],
-      ),
+                const SizedBox(height: 5),
+                Text(
+                  app.username.isEmpty ? '今天的课程安排' : '${app.username}，今天的课程安排',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .25,
+                  ),
+                ),
+              ],
+            )),
+      ]),
     );
   }
 }
@@ -397,11 +411,10 @@ class _TodayList extends StatelessWidget {
                           .ruleFor(shanghaiNow())
                           ?.emptyMessage),
             const SizedBox(height: 18),
-            for (final course in courses)
+            for (final course in courses.where((item) => item != featured))
               CourseTile(
                 course: course,
                 nameSuffix: course.id.startsWith('exam:') ? '（考试）' : '',
-                highlight: course.id == featured?.id,
                 onTap: () => _openCourse(context, course),
               ),
             if (courses.isEmpty) const SizedBox(height: 120),
@@ -613,8 +626,6 @@ class _NextClassState extends State<_NextClass> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // The highlighted card echoes the schedule header in light mode. Keep
-    // the existing dark-mode surface treatment unchanged.
     final cardColor = theme.brightness == Brightness.light
         ? scheme.primary
         : scheme.primaryContainer;
@@ -624,15 +635,15 @@ class _NextClassState extends State<_NextClass> {
     return Material(
       key: const Key('featured-course-card'),
       color: cardColor,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.all(17),
           child: Row(
             children: [
-              Icon(Icons.school_outlined, color: foreground, size: 30),
+              Icon(Icons.school_outlined, color: foreground, size: 26),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -673,7 +684,7 @@ class _NextClassState extends State<_NextClass> {
                       Text(
                         widget.exam ? '下一场考试' : '下一节课',
                         style: TextStyle(
-                          color: foreground.withValues(alpha: .78),
+                          color: foreground.withValues(alpha: .94),
                           fontSize: 12,
                         ),
                       ),
@@ -688,11 +699,13 @@ class _NextClassState extends State<_NextClass> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${widget.course.time}  ${widget.course.location}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      [
+                        widget.course.time,
+                        widget.course.location,
+                        if (!widget.exam) widget.course.teacher
+                      ].where((part) => part.isNotEmpty).join('  '),
                       style: TextStyle(
-                        color: foreground.withValues(alpha: .88),
+                        color: foreground.withValues(alpha: .96),
                         fontSize: 12,
                       ),
                     ),
