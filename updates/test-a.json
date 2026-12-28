@@ -2,42 +2,42 @@
   "schemaVersion": 1,
   "channel": "test-a",
   "packageName": "cn.sjtu.jiaotong_course.slimtest.a",
-  "versionName": "1.14.27.21",
-  "versionCode": 108,
-  "releaseTag": "v1.14.27.21-test",
-  "releaseName": "交大课表 1.14.27.21 · A 测试版",
-  "releasePageUrl": "https://github.com/revanbastila/SJTU-Timetable/releases/tag/v1.14.27.21-test",
-  "publishedAt": "2026-12-28T04:36:53Z",
-  "releaseNotes": "- 修复考试周网格断线，保留考试时间比例。\n- 同一门课上课和考试时间重叠时，周课表和今日日程仅显示考试。\n- 分栏只影响冲突时段，其他课程恢复正常宽度。",
-  "sourceCommit": "cfbd5f1c09e548148330b59b07bd5b2dcd3f8ff7",
+  "versionName": "1.14.27.22",
+  "versionCode": 109,
+  "releaseTag": "v1.14.27.22-test",
+  "releaseName": "交大课表 1.14.27.22 · A 测试版",
+  "releasePageUrl": "https://github.com/revanbastila/SJTU-Timetable/releases/tag/v1.14.27.22-test",
+  "publishedAt": "2026-12-28T04:47:31Z",
+  "releaseNotes": "- 考试周恢复与上课周相同的节次行高，按节次时间定位考试方块。\n- 每场考试在课程名下一行标注（考试）。",
+  "sourceCommit": "cdd7fdc13827f7343f434bc08da82c7d3d051bec",
   "assets": [
     {
       "abi": "arm64-v8a",
-      "name": "jiaotong_course-1.14.27.21-test-arm64-v8a.apk",
-      "size": 10342054,
-      "sha256": "c1fd19462d72b7c04c6de2c7c5cc96de75cce5b67d5ed5c21930fc1dc66c70e1",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.21-test/jiaotong_course-1.14.27.21-test-arm64-v8a.apk"
+      "name": "jiaotong_course-1.14.27.22-test-arm64-v8a.apk",
+      "size": 10342210,
+      "sha256": "25562002506a2260dac2283d7a17fbd902482eafcd98c562db70c71315381908",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.22-test/jiaotong_course-1.14.27.22-test-arm64-v8a.apk"
     },
     {
       "abi": "armeabi-v7a",
-      "name": "jiaotong_course-1.14.27.21-test-armeabi-v7a.apk",
-      "size": 9883594,
-      "sha256": "109f0566bda8c2efe3fa0015916cf96f72ae549fa87aa451c3d1a10292f94b8d",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.21-test/jiaotong_course-1.14.27.21-test-armeabi-v7a.apk"
+      "name": "jiaotong_course-1.14.27.22-test-armeabi-v7a.apk",
+      "size": 9883602,
+      "sha256": "2d9d5242ebd52e8dccdbfedc21e3c81e5955ae16eb9744c44daeebbd2693d9e9",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.22-test/jiaotong_course-1.14.27.22-test-armeabi-v7a.apk"
     },
     {
       "abi": "x86_64",
-      "name": "jiaotong_course-1.14.27.21-test-x86_64.apk",
-      "size": 10543262,
-      "sha256": "ccd53f94a2889e909b9fd417beafedb451c43fa570691b41f5e67069070313a7",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.21-test/jiaotong_course-1.14.27.21-test-x86_64.apk"
+      "name": "jiaotong_course-1.14.27.22-test-x86_64.apk",
+      "size": 10542998,
+      "sha256": "aa7e570f32672915d449c0a4c965ff8d27c8a4e228d84c59b176d695c2396900",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.22-test/jiaotong_course-1.14.27.22-test-x86_64.apk"
     },
     {
       "abi": "universal",
-      "name": "jiaotong_course-1.14.27.21-test-universal.apk",
-      "size": 27174140,
-      "sha256": "efb6721d5e5e8d63d6142751e13b4d485fc2b2c65b2adccc445d2565c78ff7ab",
-      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.21-test/jiaotong_course-1.14.27.21-test-universal.apk"
+      "name": "jiaotong_course-1.14.27.22-test-universal.apk",
+      "size": 27174036,
+      "sha256": "7b1726974e98231bded2fa98f9c610646f3415d1465f8451a81b0f34162d26a5",
+      "url": "https://github.com/revanbastila/SJTU-Timetable/releases/download/v1.14.27.22-test/jiaotong_course-1.14.27.22-test-universal.apk"
     }
   ]
 }
