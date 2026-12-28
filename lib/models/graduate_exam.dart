@@ -40,6 +40,18 @@ class GraduateExam {
     return matches.length == 1 ? matches.values.single : null;
   }
 
+  // A single date can contain make-up lessons with a different source weekday.
+  void overlayOn(List<Course> lessons, Course entry,
+      {required bool singleDay}) {
+    lessons.removeWhere((lesson) =>
+        (singleDay || lesson.weekday == entry.weekday) &&
+        !lesson.id.startsWith('exam:') &&
+        lesson.courseIdentity == entry.courseIdentity &&
+        lesson.startMinutes < end &&
+        start < lesson.endMinutes);
+    lessons.add(entry);
+  }
+
   Course asCourse(List<Course> courses) {
     final course = match(courses);
     return Course(

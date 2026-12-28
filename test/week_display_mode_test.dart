@@ -140,7 +140,12 @@ void main() {
     )
       ..username = 'exam-test'
       ..loggedIn = true
-      ..courses = [ordinary]
+      ..courses = [
+        ordinary,
+        meeting('other', [17], name: '民法总论', first: 5, last: 6),
+        meeting('morning', [17], name: '刑法总论', day: 4, first: 3, last: 4),
+        meeting('civil', [17], name: '民事程序法', day: 4, first: 6, last: 8),
+      ]
       ..teachingCalendar = TeachingCalendar.parse(
         File('test/fixtures/calendar_semesters_v2.json').readAsStringSync(),
       )
@@ -155,13 +160,19 @@ void main() {
       'date': '2027-01-04 11:15–13:15',
       'location': '东上院 102',
     })!;
+    final civil = GraduateExam.parse({
+      'name': '民事程序法',
+      'date': '2027-01-07 12:55-15:40',
+      'location': '新上院 S410',
+    })!;
     final inClass = GraduateExam.parse({
       'name': ordinary.name,
       'date': '2026-12-28 08:00–09:00',
     })!;
     expect(
-      await app.importGraduateExams([exam, longer, inClass], 'exam-test'),
-      3,
+      await app
+          .importGraduateExams([exam, longer, inClass, civil], 'exam-test'),
+      4,
     );
     Finder block(GraduateExam exam) =>
         find.byKey(ValueKey('week-course-block-exam:${exam.key}'));
@@ -181,9 +192,15 @@ void main() {
       expect(find.byKey(const ValueKey('week-header-day-1')), findsOneWidget);
       expect(find.text('东上院 101'), findsOneWidget);
       expect(find.text('09:15–10:15'), findsOneWidget);
-      final regular = tester.getRect(
-        find.byKey(ValueKey('week-course-block-${ordinary.id}')),
-      );
+      expect(find.byKey(ValueKey('week-course-block-${ordinary.id}')),
+          findsNothing);
+      for (final prefix in ['period-row-', 'grid-0-']) {
+        for (var i = 1; i < 13; i++) {
+          Rect row(int index) =>
+              tester.getRect(find.byKey(ValueKey('$prefix$index')));
+          expect(row(i).top, closeTo(row(i - 1).bottom, .01));
+        }
+      }
       final monday = tester.getRect(
         find.byKey(const ValueKey('week-header-day-1')),
       );
@@ -198,9 +215,26 @@ void main() {
       final second = tester.getRect(block(longer));
       expect(second.top - first.top, closeTo(first.height * 2, .01));
       expect(second.height, closeTo(first.height * 2, .01));
-      expect(first.top - regular.top, closeTo(75 * 1.5, .01));
-      expect(regular.height, closeTo(100 * 1.5, .01));
-      expect(first.overlaps(regular), isFalse);
+      final grid = tester.getRect(find.byKey(const ValueKey('grid-0-0')));
+      expect(first.top - grid.top, closeTo(75 * 1.5, .01));
+      expect(first.width, closeTo(grid.width - 4, .01));
+      expect(
+          find.byKey(const ValueKey('week-course-block-civil')), findsNothing);
+      expect(find.text('新上院 S410'), findsOneWidget);
+      final afternoon = tester.getRect(block(civil));
+      expect(afternoon.width, closeTo(grid.width - 4, .01));
+      expect(afternoon.height, closeTo(165 * 1.5, .01));
+      expect(
+          afternoon.top,
+          closeTo(
+              tester.getTopLeft(find.byKey(const ValueKey('period-row-5'))).dy,
+              .01));
+      expect(
+          tester
+              .getSize(find.byKey(const ValueKey('week-course-block-morning')))
+              .width,
+          closeTo(afternoon.width, .01));
+      expect(second.width, closeTo(grid.width / 2 - 4, .01));
       await tester.tap(block(exam));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);

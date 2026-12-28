@@ -77,13 +77,12 @@ class WeekPage extends StatelessWidget {
                   .where((course) => course.hasSchedule)
                   .toList()
               : semesterTimetableCourses(app.courses);
-          final displayed = examWeek
-              ? [...visible, ...exams.map((exam) => exam.asCourse(app.courses))]
-              : [...visible];
+          final displayed = [...visible];
           final examsByCourse = <String, GraduateExam>{};
           for (final exam in exams) {
             final entry = exam.asCourse(app.courses);
             if (examWeek) {
+              exam.overlayOn(displayed, entry, singleDay: false);
               examsByCourse['${entry.weekday}:${entry.id}'] = exam;
               continue;
             }
@@ -501,12 +500,14 @@ class _TimetableState extends State<_Timetable> {
     final gridHeight = widget.examWeek
         ? (lastMinute - start) * minuteScale
         : periodStarts.length * rowHeight;
-    double gap(int i) => widget.examWeek
-        ? (periodStarts[i] - (i == 0 ? start : periodEnds[i - 1])) * minuteScale
-        : 0;
-    double height(int i) => widget.examWeek
-        ? (periodEnds[i] - periodStarts[i]) * minuteScale
-        : rowHeight;
+    // Keep the break inside the bordered row so the minute axis stays continuous.
+    double height(int i) {
+      if (!widget.examWeek) return rowHeight;
+      final from = i == 0 ? start : periodStarts[i];
+      final to = i + 1 < periodStarts.length ? periodStarts[i + 1] : lastMinute;
+      return (to - from) * minuteScale;
+    }
+
     final table = SingleChildScrollView(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -535,7 +536,7 @@ class _TimetableState extends State<_Timetable> {
                 ),
                 for (var i = 0; i < periodStarts.length; i++)
                   Container(
-                    margin: EdgeInsets.only(top: gap(i)),
+                    key: ValueKey('period-row-$i'),
                     height: height(i),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
@@ -603,9 +604,7 @@ class _TimetableState extends State<_Timetable> {
                                     for (var day = 0; day < 7; day++)
                                       Container(
                                         width: dayWidth,
-                                        margin: EdgeInsets.only(
-                                          top: gap(period),
-                                        ),
+                                        key: ValueKey('grid-$day-$period'),
                                         height: height(period),
                                         decoration: BoxDecoration(
                                           color: scheme.surfaceContainerLowest,
@@ -960,7 +959,15 @@ class _TimetableState extends State<_Timetable> {
       ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
     final ends = <int>[];
     var index = 0;
+    // Start a fresh set of lanes after each connected group of overlaps.
+    var groupEnd = -1;
+    var found = false;
     for (final entry in day) {
+      if (entry.startMinutes >= groupEnd) {
+        if (found) break;
+        ends.clear();
+      }
+      groupEnd = math.max(groupEnd, entry.endMinutes);
       var lane = ends.indexWhere((end) => end <= entry.startMinutes);
       if (lane < 0) {
         lane = ends.length;
@@ -968,7 +975,10 @@ class _TimetableState extends State<_Timetable> {
       } else {
         ends[lane] = entry.endMinutes;
       }
-      if (identical(entry, course)) index = lane;
+      if (identical(entry, course)) {
+        index = lane;
+        found = true;
+      }
     }
     return (index: index, count: ends.length);
   }

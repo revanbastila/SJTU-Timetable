@@ -195,7 +195,7 @@ void main() {
                   bottomNavigationBar: const SizedBox(
                       key: Key('test-bottom-navigation'), height: 76))));
           await tester.pumpAndSettle();
-          expect(find.text('8 门课 · 8 场考试'), findsOneWidget);
+          expect(find.text('6 门课 · 8 场考试'), findsOneWidget);
           final banner = find.byKey(const Key('calendar-notice-banner'));
           final makeup = find.byKey(const Key('today-makeup-message'));
           final exam = find.byKey(const Key('today-exam-message'));

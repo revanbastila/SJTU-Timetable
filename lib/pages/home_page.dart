@@ -75,7 +75,8 @@ class _HomePageState extends State<HomePage> {
           final todayCourses = [...classes];
           for (final exam in exams) {
             if (isExamWeek) {
-              todayCourses.add(exam.asCourse(app.courses));
+              exam.overlayOn(todayCourses, exam.asCourse(app.courses),
+                  singleDay: true);
               continue;
             }
             final match = exam.match(app.courses);
