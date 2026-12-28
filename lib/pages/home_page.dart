@@ -71,23 +71,30 @@ class _HomePageState extends State<HomePage> {
           final week = app.currentAcademicWeekInTerm;
           final exams = app.examsForDate(now);
           final isExamWeek = week != null && app.examWeeks.contains(week);
-          final classes =
-              isExamWeek ? <Course>[] : app.getEffectiveCoursesForDate(now);
+          final classes = app.getEffectiveCoursesForDate(now);
           final todayCourses = [...classes];
           for (final exam in exams) {
+            if (isExamWeek) {
+              todayCourses.add(exam.asCourse(app.courses));
+              continue;
+            }
             final match = exam.match(app.courses);
             final candidates = classes
                 .where(
-                    (course) => course.courseIdentity == match?.courseIdentity)
+                  (course) => course.courseIdentity == match?.courseIdentity,
+                )
                 .toList()
-              ..sort((a, b) => (a.startMinutes - exam.start)
-                  .abs()
-                  .compareTo((b.startMinutes - exam.start).abs()));
+              ..sort(
+                (a, b) => (a.startMinutes - exam.start).abs().compareTo(
+                      (b.startMinutes - exam.start).abs(),
+                    ),
+              );
             final entry = exam.asCourse(app.courses);
             if (candidates.isNotEmpty) {
               final original = candidates.first;
-              final index =
-                  todayCourses.indexWhere((course) => course.id == original.id);
+              final index = todayCourses.indexWhere(
+                (course) => course.id == original.id,
+              );
               if (index >= 0) {
                 todayCourses[index] = entry;
               } else {
@@ -166,7 +173,9 @@ class _HomePageState extends State<HomePage> {
                     ),
                     if (makeupMessage != null || isExamWeek)
                       _CalendarNoticeBanner(
-                          makeupMessage: makeupMessage, isExamWeek: isExamWeek),
+                        makeupMessage: makeupMessage,
+                        isExamWeek: isExamWeek,
+                      ),
                   ],
                 ),
               ),
@@ -198,16 +207,21 @@ class _Header extends StatelessWidget {
       color: light
           ? scheme.primary
           : app.themeChoice.brightThemeFor(theme.brightness),
-      child: Stack(children: [
-        Positioned(
+      child: Stack(
+        children: [
+          Positioned(
             right: 0,
             bottom: 3,
             child: IgnorePointer(
-                child: CustomPaint(
-                    size: const Size(194, 44),
-                    painter: CampusSkyline(
-                        Colors.white.withValues(alpha: light ? .42 : .34))))),
-        Padding(
+              child: CustomPaint(
+                size: const Size(194, 44),
+                painter: CampusSkyline(
+                  Colors.white.withValues(alpha: light ? .42 : .34),
+                ),
+              ),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 12, 50),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,8 +278,10 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               ],
-            )),
-      ]),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -302,12 +318,18 @@ class _CalendarNoticeBanner extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (makeupMessage != null)
-              Text(makeupMessage!,
-                  key: const Key('today-makeup-message'), style: style),
+              Text(
+                makeupMessage!,
+                key: const Key('today-makeup-message'),
+                style: style,
+              ),
             if (makeupMessage != null && isExamWeek) const SizedBox(height: 4),
             if (isExamWeek)
-              Text('本周为考试周，请按安排准时参加考试，加油！',
-                  key: const Key('today-exam-message'), style: style),
+              Text(
+                '本周为考试周，请按安排准时参加考试，加油！',
+                key: const Key('today-exam-message'),
+                style: style,
+              ),
           ],
         ),
       ),
@@ -346,17 +368,19 @@ class _TodayList extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                    child: Text(
-                  '今天',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color:
-                        app.themeChoice.headerFor(Theme.of(context).brightness),
+                  child: Text(
+                    '今天',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: app.themeChoice.headerFor(
+                        Theme.of(context).brightness,
+                      ),
+                    ),
                   ),
-                )),
+                ),
                 Text(
-                  examWeek
+                  examWeek && courses.length == exams.length
                       ? (exams.isNotEmpty || app.examsSynced
                           ? '${exams.length} 场考试'
                           : '考试安排')
@@ -372,10 +396,15 @@ class _TodayList extends StatelessWidget {
             ),
             if ((app.examSyncState == GraduateExamSyncState.failed ||
                     app.examSyncState == GraduateExamSyncState.verification) &&
-                (!examWeek || featured != null))
-              Text(app.examStatusText(today: true),
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                (!examWeek ||
+                    featured != null ||
+                    courses.length > exams.length))
+              Text(
+                app.examStatusText(today: true),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             if (app.examSyncState == GraduateExamSyncState.verification ||
                 app.examSyncState == GraduateExamSyncState.failed)
               Align(
@@ -386,10 +415,15 @@ class _TodayList extends StatelessWidget {
                 ),
               )
             else if (app.examSyncState == GraduateExamSyncState.syncing &&
-                (!examWeek || featured != null))
-              Text('正在同步考试安排…',
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                (!examWeek ||
+                    featured != null ||
+                    courses.length > exams.length))
+              Text(
+                '正在同步考试安排…',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             const SizedBox(height: 12),
             if (featured != null)
               _NextClass(
@@ -402,14 +436,13 @@ class _TodayList extends StatelessWidget {
               )
             else
               _EmptyState(
-                  hasCourses: courses.isNotEmpty,
-                  message: examWeek
-                      ? (exams.isNotEmpty
-                          ? '今日考试已结束'
-                          : app.examStatusText(today: true))
-                      : app.teachingCalendar
-                          .ruleFor(shanghaiNow())
-                          ?.emptyMessage),
+                hasCourses: courses.isNotEmpty,
+                message: examWeek && courses.length == exams.length
+                    ? (exams.isNotEmpty
+                        ? '今日考试已结束'
+                        : app.examStatusText(today: true))
+                    : app.teachingCalendar.ruleFor(shanghaiNow())?.emptyMessage,
+              ),
             const SizedBox(height: 18),
             for (final course in courses.where((item) => item != featured))
               CourseTile(
@@ -481,8 +514,9 @@ class _DashboardAnnouncements extends StatelessWidget {
                   child: Text('已读'),
                 ),
                 child: Material(
-                    color: Colors.transparent,
-                    child: _MessageTile(app: app, entry: items[index])),
+                  color: Colors.transparent,
+                  child: _MessageTile(app: app, entry: items[index]),
+                ),
               ),
             ),
     );
@@ -527,10 +561,14 @@ class _MessageTile extends StatelessWidget {
           await app.markMessageRead(entry.key);
           if (!context.mounted) return;
           if (entry.attendanceMessage case final message?) {
-            await Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => AttendanceStatusPage(
-                  app: app, initialCanvasId: message.record.canvasId),
-            ));
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AttendanceStatusPage(
+                  app: app,
+                  initialCanvasId: message.record.canvasId,
+                ),
+              ),
+            );
             return;
           }
           final item = entry.canvasItem!;
@@ -702,7 +740,7 @@ class _NextClassState extends State<_NextClass> {
                       [
                         widget.course.time,
                         widget.course.location,
-                        if (!widget.exam) widget.course.teacher
+                        if (!widget.exam) widget.course.teacher,
                       ].where((part) => part.isNotEmpty).join('  '),
                       style: TextStyle(
                         color: foreground.withValues(alpha: .96),
@@ -748,8 +786,8 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-              child:
-                  Text(message ?? (hasCourses ? '今天的课程已经结束。' : '本周今天没有课程。'))),
+            child: Text(message ?? (hasCourses ? '今天的课程已经结束。' : '本周今天没有课程。')),
+          ),
         ],
       ),
     );
