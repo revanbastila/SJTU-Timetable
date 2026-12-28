@@ -496,18 +496,9 @@ class _TimetableState extends State<_Timetable> {
     final dayWidth = widget.showWeeks
         ? math.max(baseDayWidth, 56.0 * laneCount)
         : baseDayWidth;
+    final gridHeight = periodStarts.length * rowHeight;
     final start = widget.examWeek ? firstMinute : periodStarts.first;
-    final gridHeight = widget.examWeek
-        ? (lastMinute - start) * minuteScale
-        : periodStarts.length * rowHeight;
-    // Keep the break inside the bordered row so the minute axis stays continuous.
-    double height(int i) {
-      if (!widget.examWeek) return rowHeight;
-      final from = i == 0 ? start : periodStarts[i];
-      final to = i + 1 < periodStarts.length ? periodStarts[i + 1] : lastMinute;
-      return (to - from) * minuteScale;
-    }
-
+    final end = widget.examWeek ? lastMinute : periodEnds.last;
     final table = SingleChildScrollView(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,7 +528,7 @@ class _TimetableState extends State<_Timetable> {
                 for (var i = 0; i < periodStarts.length; i++)
                   Container(
                     key: ValueKey('period-row-$i'),
-                    height: height(i),
+                    height: rowHeight,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerLowest,
@@ -605,7 +596,7 @@ class _TimetableState extends State<_Timetable> {
                                       Container(
                                         width: dayWidth,
                                         key: ValueKey('grid-$day-$period'),
-                                        height: height(period),
+                                        height: rowHeight,
                                         decoration: BoxDecoration(
                                           color: scheme.surfaceContainerLowest,
                                           border: Border(
@@ -624,7 +615,7 @@ class _TimetableState extends State<_Timetable> {
                                 course.firstPeriod > 0 &&
                                     course.lastPeriod >= course.firstPeriod,
                           ))
-                            _positionedCourse(course, dayWidth, start),
+                            _positionedCourse(course, dayWidth, start, end),
                         ],
                       ),
                     ),
@@ -746,20 +737,35 @@ class _TimetableState extends State<_Timetable> {
     );
   }
 
-  // Breaks occupy real time too, so exams can begin between periods.
-  static const minuteScale = 1.5;
-  Widget _positionedCourse(Course course, double dayWidth, int start) {
+  // Each lesson fills one row. Adjacent periods share an edge during breaks.
+  double _timeOffset(int minute, int start, int end) {
+    for (var i = 0; i < periodStarts.length; i++) {
+      final from = i == 0 ? start : periodStarts[i];
+      final to = i == periodEnds.length - 1 ? end : periodEnds[i];
+      if (minute <= to) {
+        return (i + math.max(0, minute - from) / (to - from)) * rowHeight;
+      }
+    }
+    return periodStarts.length * rowHeight;
+  }
+
+  Widget _positionedCourse(Course course, double dayWidth, int start, int end) {
+    final top = widget.examWeek
+        ? _timeOffset(course.startMinutes, start, end)
+        : (course.firstPeriod - 1) * rowHeight + 2;
+    final bottom =
+        widget.examWeek ? _timeOffset(course.endMinutes, start, end) : 0.0;
+    // An event entirely inside a break still needs a tappable block.
+    final inBreak = widget.examWeek && bottom == top;
     final print = coursePrint(colorFor(course), Theme.of(context).brightness);
     final lane = widget.examWeek ? _examLane(course) : _laneFor(course);
     final laneWidth = dayWidth / lane.count;
     return Positioned(
       left: (course.weekday - 1) * dayWidth + lane.index * laneWidth + 2,
-      top: widget.examWeek
-          ? (course.startMinutes - start) * minuteScale
-          : (course.firstPeriod - 1) * rowHeight + 2,
+      top: inBreak ? top - rowHeight / 3 : top,
       width: math.max(1, laneWidth - 4),
       height: widget.examWeek
-          ? (course.endMinutes - course.startMinutes) * minuteScale
+          ? (inBreak ? rowHeight * 2 / 3 : bottom - top)
           : (course.lastPeriod - course.firstPeriod + 1) * rowHeight - 4,
       child: Material(
         key: ValueKey('week-course-block-${course.id}'),
@@ -846,8 +852,12 @@ class _TimetableState extends State<_Timetable> {
                         softWrap: true,
                         style: nameStyle,
                       ),
-                      if (exam != null && !widget.examWeek)
-                        Text('（考试）', softWrap: false, style: nameStyle),
+                      if (exam != null)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child:
+                              Text('（考试）', softWrap: false, style: nameStyle),
+                        ),
                       if (!widget.showWeeks && exam == null)
                         SizedBox(
                           key: ValueKey('course-title-space-${course.id}'),

@@ -198,6 +198,7 @@ void main() {
         for (var i = 1; i < 13; i++) {
           Rect row(int index) =>
               tester.getRect(find.byKey(ValueKey('$prefix$index')));
+          expect(row(i).height, 66);
           expect(row(i).top, closeTo(row(i - 1).bottom, .01));
         }
       }
@@ -213,17 +214,30 @@ void main() {
       );
       final first = tester.getRect(block(exam));
       final second = tester.getRect(block(longer));
-      expect(second.top - first.top, closeTo(first.height * 2, .01));
-      expect(second.height, closeTo(first.height * 2, .01));
       final grid = tester.getRect(find.byKey(const ValueKey('grid-0-0')));
-      expect(first.top - grid.top, closeTo(75 * 1.5, .01));
+      expect(grid.height, 66);
+      expect(first.top - grid.top, closeTo((1 + 20 / 45) * 66, .01));
+      expect(first.bottom - grid.top, closeTo((2 + 15 / 45) * 66, .01));
+      expect(second.top - grid.top, closeTo((3 + 20 / 45) * 66, .01));
+      expect(second.bottom - grid.top, closeTo((5 + 20 / 45) * 66, .01));
+      expect(find.text('（考试）'), findsNWidgets(3));
+      for (final item in [exam, longer, civil]) {
+        final label =
+            find.descendant(of: block(item), matching: find.text('（考试）'));
+        final title =
+            find.descendant(of: block(item), matching: find.text(item.name));
+        expect(tester.getTopLeft(label).dy,
+            closeTo(tester.getBottomLeft(title).dy, .01));
+        expect(
+            tester.widget<Text>(label).style, tester.widget<Text>(title).style);
+      }
       expect(first.width, closeTo(grid.width - 4, .01));
       expect(
           find.byKey(const ValueKey('week-course-block-civil')), findsNothing);
       expect(find.text('新上院 S410'), findsOneWidget);
       final afternoon = tester.getRect(block(civil));
       expect(afternoon.width, closeTo(grid.width - 4, .01));
-      expect(afternoon.height, closeTo(165 * 1.5, .01));
+      expect(afternoon.height, closeTo(3 * 66, .01));
       expect(
           afternoon.top,
           closeTo(
